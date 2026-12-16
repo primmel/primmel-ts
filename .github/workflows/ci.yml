@@ -16,9 +16,9 @@ jobs:
       matrix:
         node: [22.x, 24.x]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up Node ${{ matrix.node }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           cache: yarn
@@ -33,7 +33,7 @@ jobs:
       - name: Test
         run: yarn test
       - name: Check out the specification (the registry-parity counterpart)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: primmel/spec
           path: spec
@@ -72,9 +72,9 @@ jobs:
   corpus:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24.x
           cache: yarn
@@ -91,7 +91,7 @@ jobs:
       - name: Check out the model corpus
         id: corpus
         continue-on-error: true
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: oimlsmart/model-library
           path: .corpus
