@@ -33,6 +33,11 @@
       "require": "./dist/src/check-rules.js",
       "types": "./dist/src/check-rules.d.ts"
     },
+    "./validator": {
+      "import": "./dist/src/validator.js",
+      "require": "./dist/src/validator.js",
+      "types": "./dist/src/validator.d.ts"
+    },
     "./instance-resolution": {
       "import": "./dist/src/instance-resolution.js",
       "require": "./dist/src/instance-resolution.js",
@@ -95,6 +100,7 @@
     "annex-a": "../../node_modules/.bin/tsx scripts/annex-a.mts",
     "annex-b": "../../node_modules/.bin/tsx scripts/annex-b.mts",
     "check": "../../node_modules/.bin/tsx scripts/check.mts",
+    "validate": "../../node_modules/.bin/tsx scripts/validate.mts",
     "test:browser": "node --test --import tsx scripts/browser-build.test.mts",
     "rebake-golden": "tsx scripts/rebake-golden.mts"
   },
