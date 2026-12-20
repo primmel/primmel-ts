@@ -32,7 +32,7 @@ export function validateRecommendation(
   options: CheckOptions = {},
 ): RecommendationValidation {
   const raw: CheckIssue[] = checkPackage(dir, options);
-  const issues: ValidatorIssue[] = raw.map((i) => {
+  const issues: ValidatorIssue[] = raw.map(i => {
     const rule = checkRule(i.check);
     return {
       rule: i.check,
@@ -44,10 +44,10 @@ export function validateRecommendation(
       docs: rule?.docs ?? '',
     };
   });
-  const counted = issues.filter((i) => !i.known);
-  const errors = counted.filter((i) => i.severity === 'error').length;
-  const warnings = counted.filter((i) => i.severity === 'warning').length;
-  const known = issues.filter((i) => i.known).length;
+  const counted = issues.filter(i => !i.known);
+  const errors = counted.filter(i => i.severity === 'error').length;
+  const warnings = counted.filter(i => i.severity === 'warning').length;
+  const known = issues.filter(i => i.known).length;
   return {
     schema: 'primmel-recommendation-validation/1',
     target: dir,

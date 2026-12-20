@@ -28,17 +28,19 @@ describe('validateRecommendation', () => {
     assert.equal(report.summary.total, report.issues.length);
     assert.equal(
       report.summary.errors,
-      report.issues.filter((i) => !i.known && i.severity === 'error').length,
+      report.issues.filter(i => !i.known && i.severity === 'error').length,
     );
     assert.equal(
       report.summary.warnings,
-      report.issues.filter((i) => !i.known && i.severity === 'warning').length,
+      report.issues.filter(i => !i.known && i.severity === 'warning').length,
     );
   });
 
   it('maps check issues to rule metadata and reports invalid under strict mode on a dangling extends', () => {
-    const report = validateRecommendation(danglingExtendsPackage(), { strict: true });
-    const c9 = report.issues.find((i) => i.rule === 'C9');
+    const report = validateRecommendation(danglingExtendsPackage(), {
+      strict: true,
+    });
+    const c9 = report.issues.find(i => i.rule === 'C9');
     assert.ok(c9, 'expected C9 dangling-extends issue');
     assert.equal(c9.severity, 'error');
     assert.equal(c9.family, 'anatomy');
