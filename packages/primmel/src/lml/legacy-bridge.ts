@@ -12,7 +12,6 @@
 // ─────────────────────────────────────────────────────────────────────
 
 import tokenize, { stripWrapping, unwrapBlock } from '../ser-des/tokenize';
-import { PARSER_CONFIG } from '../ser-des/config/index';
 import { forEachAttribute } from '../ser-des/parse-block';
 import type {
   LmlAttribute,
@@ -45,6 +44,27 @@ import {
 import { canonicalizeExpression } from '../expressions/index';
 
 const SPAN = { line: 1, column: 1, offset: 0 };
+
+// The legacy declaration arity metadata the migration reader needs,
+// kept local so the canonical LML layer does not import the construct
+// registry (avoids a circular module initialisation with the manifest
+// module).
+const LEGACY_NO_ID_KEYWORDS = new Set([
+  'package',
+  'root',
+  'metadata',
+  'version',
+]);
+const LEGACY_TAKES_FORMAT = new Set(['mapping']);
+const LEGACY_OPTIONAL_TYPED_ID = new Set(['datum']);
+
+function legacyKeywordKnown(keyword: string): boolean {
+  return (
+    LEGACY_NO_ID_KEYWORDS.has(keyword) ||
+    keyword in KEYWORD_TO_CLASS ||
+    LML_NATIVE_KEYWORDS.has(keyword)
+  );
+}
 
 // ── legacy tree ──────────────────────────────────────────────────────
 
@@ -309,23 +329,22 @@ function readLegacyDeclarations(source: string): LegacyDecl[] {
   let i = 0;
   while (i < tokens.length) {
     const keyword = tokens[i++]!;
-    const cfg = PARSER_CONFIG[keyword];
-    if (!cfg) {
+    if (!legacyKeywordKnown(keyword)) {
       // skip unknown keyword token (lenient)
       continue;
     }
-    if (cfg.takesID) {
+    if (!LEGACY_NO_ID_KEYWORDS.has(keyword)) {
       const idTok = tokens[i++];
       if (idTok === undefined) {
         break;
       }
       let format: string | undefined;
       let id = idTok;
-      if (cfg.takesFormat) {
+      if (LEGACY_TAKES_FORMAT.has(keyword)) {
         format = id;
         id = tokens[i++] ?? '';
       }
-      if (cfg.optionalTypedId && tokens[i] === ':') {
+      if (LEGACY_OPTIONAL_TYPED_ID.has(keyword) && tokens[i] === ':') {
         const typeTok = tokens[i + 1];
         const blockTok = tokens[i + 2];
         if (typeTok !== undefined && blockTok !== undefined) {
