@@ -10,6 +10,7 @@ import {
   canonicalSourceToLegacy,
   formatLmlDocument,
   isCanonicalLmlSource,
+  lmlProfileStorage,
   preprocessCanonicalRequires,
   legacySourceToLml,
   type LmlDocument,
@@ -83,6 +84,9 @@ export function load(mmelString: string, options: LoadOptions = {}): Standard {
       strict: false,
     });
     const standard = resolve(context, RESOLVER_CONFIG);
+    const storage = lmlProfileStorage(doc);
+    standard.profileInstances = storage.instances;
+    standard.profileDeclarations = storage.declarations;
     canonicalDocuments.set(standard, doc);
     return standard;
   }
@@ -117,6 +121,9 @@ export function loadWithIssues(
       strict: false,
     });
     const standard = resolve(context, RESOLVER_CONFIG);
+    const storage = lmlProfileStorage(doc);
+    standard.profileInstances = storage.instances;
+    standard.profileDeclarations = storage.declarations;
     canonicalDocuments.set(standard, doc);
     return {
       standard,

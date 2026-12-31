@@ -19,7 +19,7 @@
 // block as a single string.
 // ─────────────────────────────────────────────────────────────────────
 
-import { tokenizePackage, unwrapBlock, unescapeString } from './tokenize';
+import { tokenizePackage, stripWrapping, unwrapBlock } from './tokenize';
 
 /** The term's alias-family keywords (MN 114 v3.2, clause 13.10.1) — the
  *  tagged form (`colloquial fra-Latn { … }`) is a multi-token facet, so
@@ -255,14 +255,17 @@ export function forEachAttribute(
  */
 export function unwrapped(value: () => string): string {
   const x = value();
-  // Quoted values must be unescaped on consumption (same contract as
-  // stripWrapping) — otherwise dump/load cycles keep adding backslashes.
+  // Quoted values unescape without trimming (the authored string is
+  // verbatim); the block form strips braces and trims so `facet { X }`
+  // parses back to X; a bare token stays intact (where `unwrapBlock`
+  // would have mangled it).
   if (x.length >= 2 && x.charAt(0) === '"' && x.charAt(x.length - 1) === '"') {
-    return unescapeString(x.substr(1, x.length - 2));
+    return stripWrapping(x);
   }
-  // THE PROSE QUARANTINE (TODO.lang-gaps/02): the block form's padding
-  // trims so `facet { X }` parses back to X — the fixpoint holds.
-  return unwrapBlock(x).trim();
+  if (x.length >= 2 && x.charAt(0) === '{' && x.charAt(x.length - 1) === '}') {
+    return unwrapBlock(x).trim();
+  }
+  return x.trim();
 }
 
 /**

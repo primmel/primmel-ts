@@ -35,7 +35,9 @@ import { preprocessIncludes } from './includes';
 import {
   canonicalSourceToLegacy,
   isCanonicalLmlSource,
+  lmlProfileStorage,
   preprocessCanonicalRequires,
+  type LmlDocument,
 } from '../lml/index';
 import { canonicalManifestDocs } from '../lml/state';
 import {
@@ -274,6 +276,10 @@ interface FileChunk {
   text: string;
   start: number;
   lineStart: number;
+  /** The canonical LML document this chunk was lowered from, when the
+   *  source file is canonical LML (its instances are preserved on the
+   *  loaded Standard). */
+  canonicalDoc?: LmlDocument;
 }
 
 function countNewlines(text: string): number {
@@ -296,17 +302,26 @@ function chunkify(files: PackageFile[]): FileChunk[] {
       continue;
     }
     let text: string;
+    let canonicalDoc: LmlDocument | undefined;
     if (f.path.endsWith('.lml')) {
       const raw = preprocessCanonicalRequires(f.path);
       if (isCanonicalLmlSource(raw)) {
-        text = canonicalSourceToLegacy(raw, { file: f.path }).legacy;
+        const parsed = canonicalSourceToLegacy(raw, { file: f.path });
+        text = parsed.legacy;
+        canonicalDoc = parsed.doc;
       } else {
         text = preprocessIncludes(f.path);
       }
     } else {
       text = preprocessIncludes(f.path);
     }
-    chunks.push({ path: f.path, text, start: offset, lineStart: line });
+    chunks.push({
+      path: f.path,
+      text,
+      start: offset,
+      lineStart: line,
+      ...(canonicalDoc ? { canonicalDoc } : {}),
+    });
     offset += text.length + 2;
     line += countNewlines(text) + 2;
   }
@@ -315,6 +330,24 @@ function chunkify(files: PackageFile[]): FileChunk[] {
 
 function joinChunks(chunks: FileChunk[]): string {
   return chunks.map(c => c.text).join('\n\n');
+}
+
+/** Preserve every canonical LML construct the chunk set carried on the
+ *  composed Standard (foreign/profile instances and foreign
+ *  declarations), in chunk order. */
+function attachProfileStorage(standard: Standard, chunks: FileChunk[]): void {
+  const instances: Standard['profileInstances'] = [];
+  const declarations: Standard['profileDeclarations'] = [];
+  for (const chunk of chunks) {
+    if (!chunk.canonicalDoc) {
+      continue;
+    }
+    const storage = lmlProfileStorage(chunk.canonicalDoc);
+    instances.push(...storage.instances);
+    declarations.push(...storage.declarations);
+  }
+  standard.profileInstances = instances;
+  standard.profileDeclarations = declarations;
 }
 
 /** Map the parser's joined-stream construct spans to per-file sources.
@@ -428,6 +461,7 @@ function loadPackageInternal(
     }
   }
   const standard = resolveFromConfig(ctx, RESOLVER_CONFIG);
+  attachProfileStorage(standard, chunks);
   const result: InternalLoadResult = { standard, issues: ctx.issues };
   if (withProvenance) {
     const manifestFile = files.find(f => f.role === 'manifest')?.path;
@@ -1254,6 +1288,10 @@ function composePackage(
 
   acc.packageManifest = rootManifest;
   const standard = resolveFromConfig(acc, RESOLVER_CONFIG);
+  attachProfileStorage(
+    standard,
+    order.flatMap(id => pkgChunks.get(id) ?? []),
+  );
   const result: InternalLoadResult = {
     standard,
     issues: [...acc.issues, ...compositionIssues],

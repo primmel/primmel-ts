@@ -348,4 +348,16 @@ export default interface Standard {
   dimensions: ClassificationDimension[];
 
   root: Subprocess | null;
+
+  /** Canonical LML instances preserved losslessly from a canonical LML
+   *  document: every instance as authored (core, `primmel::` profile,
+   *  foreign-profile and unknown-profile instances, `primmel::Evidence`,
+   *  `primmel::Profile` / foreign `Profile` manifests). They sit beside
+   *  the lowered kernel constructs so fields the legacy declaration
+   *  surface cannot carry (foreign profile data, profile-only attributes)
+   *  are never dropped. Empty for a legacy `.prl` load. */
+  profileInstances: import('../lml/types').LmlInstance[];
+  /** Foreign/unknown top-level canonical LML declarations preserved
+   *  verbatim (the document's `foreign` nodes). Empty for a legacy load. */
+  profileDeclarations: import('../lml/types').LmlTopLevelGeneric[];
 }

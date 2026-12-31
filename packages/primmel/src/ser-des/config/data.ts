@@ -155,8 +155,8 @@ export const parseDataClass: Parser = function (id, data) {
       // surfaces through the migration window): `attribute <name>,
       // <Type> { <facets> }` — the head carries the keyword, the
       // comma-separated name and Type; the facets (definition,
-      // cardinality, values, modality, reference) ride the details
-      // block in LutaML's spellings.
+      // cardinality, values, modality, reference, default, pattern) ride
+      // the details block in LutaML's spellings.
       const lutaml = head.match(/^attribute\s+(\S+?)\s*,\s*(\S+)\s*$/);
       if (lutaml) {
         result.attributes.push(
@@ -210,6 +210,8 @@ const parseLutamlAttribute = (
           'values',
           'modality',
           'reference',
+          'default',
+          'pattern',
         ]);
         const vals = [value()];
         while (peek() !== undefined && !facets.has(peek()!)) {
@@ -218,6 +220,14 @@ const parseLutamlAttribute = (
         result.enumValues = vals;
       } else if (keyword === 'reference') {
         result.referenceIds = tokenizePackage(value());
+      } else if (keyword === 'default') {
+        result.defaultValue = unwrapped(value);
+      } else if (keyword === 'pattern') {
+        const raw = unwrapped(value).trim();
+        result.pattern =
+          raw.startsWith('/') && raw.endsWith('/') && raw.length >= 2
+            ? raw.slice(1, -1)
+            : raw;
       } else {
         value();
       }
@@ -396,6 +406,12 @@ const toDataAttributeModel = (attribute: DataAttribute) => {
     }
     if (attribute.modality !== '') {
       facets.push('modality ' + attribute.modality);
+    }
+    if (attribute.defaultValue !== undefined) {
+      facets.push('default "' + escapeString(attribute.defaultValue) + '"');
+    }
+    if (attribute.pattern !== undefined) {
+      facets.push('pattern "' + escapeString(attribute.pattern) + '"');
     }
     if (facets.length === 0) {
       return lutaml + ' }\n';

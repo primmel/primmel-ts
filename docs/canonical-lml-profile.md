@@ -43,6 +43,17 @@ A `Standard` loaded from canonical LML remembers its canonical document:
 legacy `.prl` keeps emitting legacy `.prl` (compatibility path); `dumpCanonical()`
 (or `dump(standard, { format: 'lml' })`) migrates it through the lens.
 
+Beside the lowered kernel constructs, a `Standard` loaded from canonical LML
+carries its lossless profile storage: `standard.profileInstances` holds every
+canonical LML instance as authored (core instances, `primmel::` profile
+instances, foreign/unknown profile instances, `primmel::Evidence`, and
+`primmel::Profile`/foreign `Profile` manifests) and
+`standard.profileDeclarations` holds preserved foreign top-level
+declarations. `load()`, `loadWithIssues()`, `loadFile()` and package loading
+(`loadPackage()`) attach the storage; it keeps the profile-only and foreign
+fields the legacy declaration stream cannot model without dropping them.
+Legacy-loaded Standards carry empty profile storage.
+
 `loadPackage()` discovers `.lml` files alongside `.prl`/`.mmel` (preferring
 `.lml` when both exist), translates each canonical content file into the merged
 declaration stream, and reads a canonical `primmel::Package` manifest. A

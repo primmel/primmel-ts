@@ -74,6 +74,8 @@ export interface DataAttribute {
   unit?: string;
   /** Default value (verbatim; structured defaults travel as JSON strings). */
   defaultValue?: string;
+  /** Declared string pattern (the LML `pattern /…/` attribute facet). */
+  pattern?: string;
 }
 
 export type ResolveableDataAttribute = DataAttribute;

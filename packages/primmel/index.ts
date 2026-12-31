@@ -360,6 +360,7 @@ export {
   legacySourceToLml,
   legacySourceToLmlDocument,
   lmlDocumentToLegacy,
+  lmlProfileStorage,
   refuseForeignExecution,
   registerForeignProfile,
   hasForeignProfiles,
@@ -370,6 +371,7 @@ export {
   type LmlInstance,
   type LmlDiagnostic,
   type LmlValue,
+  type LmlProfileStorage,
   type MigrationReport,
 } from './src/lml/index';
 export {

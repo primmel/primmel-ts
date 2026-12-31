@@ -15,11 +15,16 @@ import tokenize, { stripWrapping, unwrapBlock } from '../ser-des/tokenize';
 import { forEachAttribute } from '../ser-des/parse-block';
 import type {
   LmlAttribute,
+  LmlAttributeDecl,
+  LmlClassDecl,
   LmlDocument,
+  LmlEnumDecl,
   LmlGenericMember,
   LmlInstance,
+  LmlMappingDecl,
   LmlModelBlock,
   LmlNamespace,
+  LmlPackageDecl,
   LmlTopLevelGeneric,
   LmlValue,
 } from './types';
@@ -1971,6 +1976,22 @@ function legacyQuote(s: string): string {
   return '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
 }
 
+/** Prose facets the kernel parser's prose quarantine accepts only in
+ *  block form (`proseBlock`); the lowering must emit them as blocks. */
+const PROSE_BLOCK_FACETS = new Set([
+  'statement',
+  'summary',
+  'response',
+  'criteria',
+]);
+
+function proseFacetBlockRequired(className: string, key: string): boolean {
+  if (PROSE_BLOCK_FACETS.has(key)) {
+    return true;
+  }
+  return key === 'description' && className === 'Check';
+}
+
 function legacyScalarToken(s: string): string {
   if (/^[A-Za-z0-9_./:#@+-]+$/.test(s) && !s.startsWith('#')) {
     return s;
@@ -2151,6 +2172,14 @@ function renderLegacyAttr(
       return lines;
     }
     return [`definition ${legacyValue(val, indent)}`];
+  }
+  if (
+    (val.kind === 'block' || val.kind === 'string') &&
+    proseFacetBlockRequired(className, key)
+  ) {
+    const facet = mapAttrToLegacyKey(className, key, keyword);
+    const text = val.kind === 'block' ? (val.text ?? '') : (val.value ?? '');
+    return [`${facet} {\n${indent}  ${text}\n${indent}}`];
   }
   if (val.kind === 'instance' && val.instance) {
     const child = val.instance;
@@ -2613,25 +2642,32 @@ export function lmlDocumentToLegacy(doc: LmlDocument): string {
       `namespace ${ns.name} {\n  uri ${legacyQuote(ns.uri ?? '')}\n  prefix ${legacyQuote(ns.prefix ?? '')}\n}`,
     );
   }
-  for (const decl of doc.declarations) {
-    out.push(renderTopLevelGeneric(decl));
-  }
   const dataClassNames = new Set(
     doc.instances
       .filter(i => i.type === 'primmel::DataClass')
       .map(i => i.name ?? '')
       .filter(n => n !== ''),
   );
-  for (const model of doc.models) {
-    for (const m of model.members) {
-      let rendered = renderGenericMemberLegacy(m);
-      if (m.kind === 'block' && m.header?.startsWith('class ')) {
-        const name = m.header.slice('class '.length).trim();
-        if (dataClassNames.has(name)) {
-          rendered = rendered.replace(/^class\s+[^\s]+/, `class ${name}#data`);
+  if (doc.canonical) {
+    out.push(...renderCanonicalModelDeclarations(doc, dataClassNames));
+  } else {
+    for (const decl of doc.declarations) {
+      out.push(renderTopLevelGeneric(decl));
+    }
+    for (const model of doc.models) {
+      for (const m of model.members) {
+        let rendered = renderGenericMemberLegacy(m);
+        if (m.kind === 'block' && m.header?.startsWith('class ')) {
+          const name = m.header.slice('class '.length).trim();
+          if (dataClassNames.has(name)) {
+            rendered = rendered.replace(
+              /^class\s+[^\s]+/,
+              `class ${name}#data`,
+            );
+          }
         }
+        out.push(rendered);
       }
-      out.push(rendered);
     }
   }
   for (const inst of doc.instances) {
@@ -2656,8 +2692,10 @@ export function lmlDocumentToLegacy(doc: LmlDocument): string {
       continue;
     }
     const keyword = keywordForProfileClass(inst.type);
-    if (!keyword) {
-      // unknown/profile instance: skip (foreign preserved elsewhere)
+    if (!keyword || !legacyKeywordKnown(keyword)) {
+      // foreign/unknown profile instance, profile manifest, Evidence, or
+      // a profile class with no top-level legacy carrier: the instance
+      // is preserved losslessly in the Standard's profile storage
       continue;
     }
     out.push(renderProfileInstanceLegacy(inst, keyword));
@@ -2876,33 +2914,263 @@ function renderAttributeDefinitionLegacy(inst: LmlInstance): string {
   return `attribute_definition ${legacyScalarToken(id)} {\n${body.map(l => '  ' + l).join('\n')}\n}`;
 }
 
+// ── canonical structured model → legacy declarations ────────────────
+
+function renderLegacyFacetValue(value: LmlValue, indent: string): string {
+  if (value.kind === 'block') {
+    return `{ ${value.text ?? ''} }`;
+  }
+  return legacyValue(value, indent);
+}
+
+function renderCanonicalAttribute(a: LmlAttributeDecl): string {
+  const head = a.type !== undefined ? `attribute ${a.name}, ${a.type}` : a.name;
+  const facets: string[] = [];
+  const property = (key: string): LmlValue | undefined =>
+    a.properties.find(p => p.key === key)?.value;
+  const definition = property('definition');
+  if (definition) {
+    const text =
+      definition.kind === 'block'
+        ? (definition.text ?? '')
+        : definition.kind === 'string'
+          ? (definition.value ?? '')
+          : legacyValue(definition, '');
+    facets.push(`definition { ${text} }`);
+  }
+  if (a.cardinality !== undefined) {
+    facets.push(`cardinality ${a.cardinality}`);
+  }
+  const modality = property('modality');
+  if (modality) {
+    facets.push(
+      `modality ${
+        modality.kind === 'string' || modality.kind === 'raw'
+          ? (modality.value ?? '')
+          : legacyValue(modality, '')
+      }`,
+    );
+  }
+  if (a.default) {
+    facets.push(`default ${renderLegacyFacetValue(a.default, '')}`);
+  }
+  if (a.pattern !== undefined) {
+    facets.push(`pattern ${legacyQuote(a.pattern)}`);
+  }
+  const reference = property('reference');
+  if (reference) {
+    if (reference.kind === 'list') {
+      facets.push(
+        `reference { ${(reference.items ?? []).map(i => legacyValue(i, '')).join(' ')} }`,
+      );
+    } else {
+      facets.push(`reference { ${legacyValue(reference, '')} }`);
+    }
+  }
+  if (a.values && a.values.length > 0) {
+    facets.push(`values ${a.values.map(v => legacyScalarToken(v)).join(' ')}`);
+  }
+  for (const p of a.properties) {
+    if (
+      p.key === 'definition' ||
+      p.key === 'modality' ||
+      p.key === 'reference'
+    ) {
+      continue;
+    }
+    if (p.value.kind === 'block') {
+      facets.push(`${p.key} { ${p.value.text ?? ''} }`);
+    } else {
+      facets.push(`${p.key} ${renderLegacyFacetValue(p.value, '')}`);
+    }
+  }
+  return facets.length > 0 ? `${head} { ${facets.join(' ')} }` : `${head} { }`;
+}
+
+function indentLegacyBlock(text: string, indent: string): string {
+  return text
+    .split('\n')
+    .map(l => (l === '' ? '' : indent + l))
+    .join('\n');
+}
+
+function renderCanonicalClass(
+  c: LmlClassDecl,
+  dataClassNames: Set<string>,
+): string[] {
+  const out: string[] = [];
+  const header = `class ${c.name}${dataClassNames.has(c.name) ? '#data' : ''}`;
+  const body: string[] = [];
+  if (c.definition !== undefined) {
+    body.push(
+      indentLegacyBlock(`description { ${legacyQuote(c.definition)} }`, '  '),
+    );
+  }
+  for (const a of c.attributes) {
+    body.push(indentLegacyBlock(renderCanonicalAttribute(a), '  '));
+  }
+  out.push([`${header} {`, ...body, '}'].join('\n'));
+  for (const m of c.mappings) {
+    out.push(renderCanonicalMapping(m, c.name));
+  }
+  return out;
+}
+
+function renderCanonicalEnum(e: LmlEnumDecl): string {
+  const lines = [`enum ${e.name} {`];
+  for (const v of e.values) {
+    const definition =
+      v.definition !== undefined ? ` definition { ${v.definition} }` : '';
+    lines.push(`  ${legacyScalarToken(v.name)} {${definition} }`);
+  }
+  lines.push('}');
+  return lines.join('\n');
+}
+
+function renderCanonicalMapping(
+  m: LmlMappingDecl,
+  targetFallback?: string,
+): string {
+  const target = m.target ?? targetFallback ?? 'Object';
+  const lines = [`mapping ${m.format} ${legacyScalarToken(target)} {`];
+  for (const r of m.rules) {
+    if (r.kind === 'map') {
+      const field = r.field ?? '';
+      if (r.wire !== undefined) {
+        lines.push(`  map ${legacyQuote(r.wire)} ${legacyScalarToken(field)}`);
+      } else {
+        lines.push(`  map "" ${legacyScalarToken(field)}`);
+      }
+    } else if (r.raw !== undefined) {
+      lines.push(`  ${r.raw}`);
+    }
+  }
+  lines.push('}');
+  return lines.join('\n');
+}
+
+function renderCanonicalPackage(
+  pkg: LmlPackageDecl,
+  dataClassNames: Set<string>,
+): string[] {
+  const out: string[] = [];
+  for (const c of pkg.classes) {
+    out.push(...renderCanonicalClass(c, dataClassNames));
+  }
+  for (const e of pkg.enums) {
+    out.push(renderCanonicalEnum(e));
+  }
+  for (const inner of pkg.packages) {
+    out.push(...renderCanonicalPackage(inner, dataClassNames));
+  }
+  return out;
+}
+
+/** Render the structured canonical model as flat legacy declarations
+ *  (the legacy parser has no class/enum nesting inside packages or
+ *  models). */
+function renderCanonicalModelDeclarations(
+  doc: LmlDocument,
+  dataClassNames: Set<string>,
+): string[] {
+  const canon = doc.canonical;
+  if (!canon) {
+    return [];
+  }
+  const out: string[] = [];
+  for (const pkg of canon.packages) {
+    out.push(...renderCanonicalPackage(pkg, dataClassNames));
+  }
+  for (const c of canon.classes) {
+    out.push(...renderCanonicalClass(c, dataClassNames));
+  }
+  for (const e of canon.enums) {
+    out.push(renderCanonicalEnum(e));
+  }
+  for (const m of canon.mappings) {
+    out.push(renderCanonicalMapping(m));
+  }
+  for (const other of canon.others) {
+    out.push(renderTopLevelGeneric(other));
+  }
+  return out;
+}
+
+function lmlValueAsJson(v: LmlValue): unknown {
+  switch (v.kind) {
+    case 'string':
+    case 'number':
+    case 'raw':
+      return v.value ?? '';
+    case 'boolean':
+      return v.boolean ?? false;
+    case 'null':
+      return null;
+    case 'reference':
+      return `ref:(${v.value ?? ''})`;
+    case 'range':
+      return [v.start ?? '', v.end ?? ''];
+    case 'list':
+      return (v.items ?? []).map(lmlValueAsJson);
+    case 'map':
+      return Object.fromEntries(
+        (v.entries ?? []).map(e => [e.key, lmlValueAsJson(e.value)]),
+      );
+    case 'instance':
+      return v.instance
+        ? {
+            type: v.instance.type,
+            name: v.instance.name ?? null,
+            attributes: Object.fromEntries(
+              v.instance.attributes.map(a => [a.key, lmlValueAsJson(a.value)]),
+            ),
+          }
+        : null;
+    case 'block':
+      return v.text ?? '';
+  }
+}
+
+/** The scalar text of one core LML instance attribute in the legacy
+ *  `has { attributes { key : value } }` map form. */
+function coreInstanceValue(v: LmlValue): string {
+  switch (v.kind) {
+    case 'string':
+      return legacyQuote(v.value ?? '');
+    case 'number':
+      return v.value ?? '0';
+    case 'boolean':
+      return v.boolean ? 'true' : 'false';
+    case 'null':
+      return 'null';
+    case 'reference':
+      return legacyQuote(`ref:(${v.value ?? ''})`);
+    case 'range':
+      return legacyQuote(`${v.start ?? ''}..${v.end ?? ''}`);
+    default:
+      // Structured values (lists, maps, nested instances) are preserved
+      // losslessly on the Standard's profile storage; the kernel
+      // InstanceValue carrier is scalar, so carry the JSON spelling here.
+      return legacyQuote(JSON.stringify(lmlValueAsJson(v)));
+  }
+}
+
 function renderLmlCoreInstanceLegacy(inst: LmlInstance): string {
   const lines: string[] = [];
+  lines.push(`instance ${legacyScalarToken(inst.name ?? '')} {`);
   if (inst.type && inst.type !== 'Object') {
     lines.push(`  of ${legacyScalarToken(inst.type)}`);
   }
-  for (const a of inst.attributes) {
-    if (a.value.kind === 'instance' && a.value.instance) {
-      lines.push(
-        `  ${a.key} {\n${renderLegacyAttrs(
-          a.value.instance.type.replace(/^primmel::/, ''),
-          a.value.instance.attributes,
-          '    ',
-        )
-          .map(l => '    ' + l)
-          .join('\n')}\n  }`,
-      );
-    } else if (
-      a.value.kind === 'map' ||
-      a.value.kind === 'list' ||
-      a.value.kind === 'block'
-    ) {
-      lines.push(`  ${a.key} ${legacyValue(a.value, '  ')}`);
-    } else {
-      lines.push(`  ${a.key} ${legacyValue(a.value, '  ')}`);
-    }
+  if (inst.attributes.length > 0) {
+    lines.push('  has {');
+    const attrs = inst.attributes
+      .map(a => `${a.key} : ${coreInstanceValue(a.value)}`)
+      .join(' ');
+    lines.push(`    attributes { ${attrs} }`);
+    lines.push('  }');
   }
-  return `instance ${legacyScalarToken(inst.name ?? '')} {\n${lines.join('\n')}\n}`;
+  lines.push('}');
+  return lines.join('\n');
 }
 
 function renderProfileInstanceLegacy(
