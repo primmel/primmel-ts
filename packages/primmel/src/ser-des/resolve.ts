@@ -72,7 +72,9 @@ export default function resolve(
     meta: ctx.metadata ?? EMPTY_META,
     packageManifest: ctx.packageManifest ?? null,
     root: null,
-  } as Standard;
+    profileInstances: [],
+    profileDeclarations: [],
+  } as unknown as Standard;
 
   // All constructs go through the resolver loop. Pass-through constructs
   // (no cross-references) have auto-generated identity resolvers from

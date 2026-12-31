@@ -4,7 +4,12 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
-import type { LmlDiagnostic, LmlDocument } from './types';
+import type {
+  LmlDiagnostic,
+  LmlDocument,
+  LmlInstance,
+  LmlTopLevelGeneric,
+} from './types';
 import { parseLml, isCanonicalLmlSource } from './parser';
 import { formatLmlDocument } from './formatter';
 import { validateLmlDocument } from './profile';
@@ -84,6 +89,24 @@ export function preprocessCanonicalRequires(
     out.push(preprocessCanonicalRequires(candidate, [...seen, abs]));
   }
   return out.join('\n');
+}
+
+/** Canonical LML instances and foreign declarations the legacy
+ *  declaration stream cannot carry faithfully. */
+export interface LmlProfileStorage {
+  instances: LmlInstance[];
+  declarations: LmlTopLevelGeneric[];
+}
+
+/** Capture every canonical LML instance (core, primmel:: profile,
+ *  foreign/unknown profile, `primmel::Evidence`, `Profile` manifests)
+ *  and every preserved foreign top-level declaration as an isolated,
+ *  lossless snapshot for the Standard's profile/extension storage. */
+export function lmlProfileStorage(doc: LmlDocument): LmlProfileStorage {
+  return {
+    instances: doc.instances.map(inst => structuredClone(inst)),
+    declarations: doc.foreign.map(decl => structuredClone(decl)),
+  };
 }
 
 export interface CanonicalParseResult {

@@ -143,9 +143,16 @@ export type ResolverConfiguration = Partial<
    intentionally excluded — they are singletons, not arrays, and dump()
    handles them explicitly at the top of the output. */
 export type DumperConfiguration = {
-  [key in keyof Omit<Standard, 'meta' | 'root' | 'packageManifest'>]: Dumper<
-    Standard[key][number]
-  >;
+  [
+    key in keyof Omit<
+      Standard,
+      | 'meta'
+      | 'root'
+      | 'packageManifest'
+      | 'profileInstances'
+      | 'profileDeclarations'
+    >
+  ]: Dumper<Standard[key][number]>;
 };
 
 // Functions
