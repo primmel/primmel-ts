@@ -1,0 +1,13 @@
+// Negative: the reserved primmel namespace is declared with the wrong URI.
+lml "1.0"
+
+require "primmel/1.0"
+
+namespace primmel {
+  uri "urn:example:wrong:"
+  prefix "primmel"
+}
+
+instance "x" primmel::Symbol {
+  type = "number"
+}

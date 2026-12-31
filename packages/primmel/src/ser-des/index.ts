@@ -7,13 +7,49 @@ import _dump from './dump';
 import { PARSER_CONFIG, RESOLVER_CONFIG, DUMPER_CONFIG } from './config';
 import { preprocessIncludes } from './includes';
 import {
+  canonicalSourceToLegacy,
+  formatLmlDocument,
+  isCanonicalLmlSource,
+  preprocessCanonicalRequires,
+  legacySourceToLml,
+  type LmlDocument,
+} from '../lml/index';
+import { canonicalDocuments } from '../lml/state';
+import {
   validate as _validate,
   type ValidationIssue,
   type ValidationSeverity,
   type Position,
 } from '../validate';
 
-export type LoadOptions = ParseOptions;
+export interface LoadOptions extends ParseOptions {
+  /** Opt-in retirement of the legacy .prl surface (PRFL-008). */
+  legacyRetired?: boolean;
+  /** Force canonical LML reading (`lml`) or legacy reading (`legacy`). */
+  format?: 'lml' | 'legacy';
+}
+
+export interface DumpOptions {
+  /** Emit canonical LML (`lml`) or the legacy .prl surface (`legacy`). */
+  format?: 'lml' | 'legacy';
+}
+
+function canonicalIssues(
+  diagnostics: Array<{
+    code: string;
+    message: string;
+    severity: 'error' | 'warning';
+    span: { line: number; column: number; offset: number };
+  }>,
+) {
+  return diagnostics.map(d => ({
+    severity: d.severity,
+    code: d.code,
+    construct: 'canonical-lml',
+    message: d.message,
+    position: { line: d.span.line, col: d.span.column, offset: d.span.offset },
+  }));
+}
 
 export interface LoadResult {
   standard: Standard;
@@ -34,6 +70,27 @@ export interface LoadResult {
  * to throw on unknown top-level keywords.
  */
 export function load(mmelString: string, options: LoadOptions = {}): Standard {
+  const canonical =
+    options.format === 'lml' ||
+    (options.format !== 'legacy' && isCanonicalLmlSource(mmelString));
+  if (canonical) {
+    const { doc, legacy } = canonicalSourceToLegacy(mmelString, {
+      strict: options.strict,
+    });
+    const context = parse(legacy, PARSER_CONFIG, {
+      ...options,
+      // canonical documents never go through legacy keyword tolerance
+      strict: false,
+    });
+    const standard = resolve(context, RESOLVER_CONFIG);
+    canonicalDocuments.set(standard, doc);
+    return standard;
+  }
+  if (options.legacyRetired) {
+    throw new Error(
+      'PRFL-008: legacy-surface-retired — the legacy .prl surface is retired; migrate to canonical LML (primmel migrate)',
+    );
+  }
   const context = parse(mmelString, PARSER_CONFIG, options);
   return resolve(context, RESOLVER_CONFIG);
 }
@@ -48,6 +105,29 @@ export function loadWithIssues(
   mmelString: string,
   options: LoadOptions = {},
 ): LoadResult {
+  const canonical =
+    options.format === 'lml' ||
+    (options.format !== 'legacy' && isCanonicalLmlSource(mmelString));
+  if (canonical) {
+    const { doc, legacy, diagnostics } = canonicalSourceToLegacy(mmelString, {
+      strict: options.strict,
+    });
+    const context = parse(legacy, PARSER_CONFIG, {
+      ...options,
+      strict: false,
+    });
+    const standard = resolve(context, RESOLVER_CONFIG);
+    canonicalDocuments.set(standard, doc);
+    return {
+      standard,
+      issues: [...canonicalIssues(diagnostics), ...context.issues],
+    };
+  }
+  if (options.legacyRetired) {
+    throw new Error(
+      'PRFL-008: legacy-surface-retired — the legacy .prl surface is retired; migrate to canonical LML (primmel migrate)',
+    );
+  }
   const context = parse(mmelString, PARSER_CONFIG, options);
   const standard = resolve(context, RESOLVER_CONFIG);
   return { standard, issues: context.issues };
@@ -61,8 +141,12 @@ export function loadFile(
   filePath: string,
   options: LoadOptions = {},
 ): Standard {
-  const content = preprocessIncludes(filePath);
-  return load(content, options);
+  const raw = preprocessIncludes(filePath);
+  if (options.format !== 'legacy' && isCanonicalLmlSource(raw)) {
+    const content = preprocessCanonicalRequires(filePath);
+    return load(content, options);
+  }
+  return load(raw, options);
 }
 
 /**
@@ -72,12 +156,44 @@ export function loadFileWithIssues(
   filePath: string,
   options: LoadOptions = {},
 ): LoadResult {
-  const content = preprocessIncludes(filePath);
-  return loadWithIssues(content, options);
+  const raw = preprocessIncludes(filePath);
+  if (options.format !== 'legacy' && isCanonicalLmlSource(raw)) {
+    const content = preprocessCanonicalRequires(filePath);
+    return loadWithIssues(content, options);
+  }
+  return loadWithIssues(raw, options);
 }
 
-export function dump(standard: Standard): string {
+export function dump(standard: Standard, options: DumpOptions = {}): string {
+  if (options.format === 'lml') {
+    return dumpCanonical(standard);
+  }
+  if (options.format !== 'legacy') {
+    const doc = canonicalDocuments.get(standard);
+    if (doc) {
+      return formatLmlDocument(doc);
+    }
+  }
   return _dump(standard, DUMPER_CONFIG);
+}
+
+/** Serialize a Standard as a canonical LML profile document. A Standard
+ *  loaded from canonical LML re-emits its canonical document; a Standard
+ *  loaded from legacy .prl is migrated through the migration lens. */
+export function dumpCanonical(standard: Standard): string {
+  const doc = canonicalDocuments.get(standard);
+  if (doc) {
+    return formatLmlDocument(doc);
+  }
+  return legacySourceToLml(_dump(standard, DUMPER_CONFIG));
+}
+
+/** The canonical LML document a Standard was loaded from, when it came
+ *  from canonical LML (undefined for legacy-loaded Standards). */
+export function canonicalDocumentFor(
+  standard: Standard,
+): LmlDocument | undefined {
+  return canonicalDocuments.get(standard);
 }
 
 export {

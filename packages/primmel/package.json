@@ -102,7 +102,9 @@
     "check": "../../node_modules/.bin/tsx scripts/check.mts",
     "validate": "../../node_modules/.bin/tsx scripts/validate.mts",
     "test:browser": "node --test --import tsx scripts/browser-build.test.mts",
-    "rebake-golden": "tsx scripts/rebake-golden.mts"
+    "rebake-golden": "tsx scripts/rebake-golden.mts",
+    "profile-package": "../../node_modules/.bin/tsx scripts/profile-package.mts",
+    "profile-package:check": "../../node_modules/.bin/tsx scripts/profile-package.mts --check"
   },
   "files": [
     "dist/",

@@ -9,6 +9,7 @@
 //   primmel export impact <package-dir> [--out <file>]
 //   primmel export cddal <package-dir> [--out <file>]
 //   primmel fmt [--check] <package-dir>
+//   primmel migrate [--write] [--json] <package-dir|file>
 //   primmel closure <package-dir> [--with <pkg-id>=<dir>]…
 //
 // (The `check` token is optional for back-compatibility: `primmel
@@ -100,11 +101,26 @@
 // digest + machine passport, and the package-byte source_hash the
 // deployed consumer's pins key on. JSON, byte-deterministic; default
 // stdout, --out writes the document to a file.
-import { readFileSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import {
+  readFileSync,
+  existsSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 import { checkPackage } from '../src/check.ts';
 import { fmtPackage, type FmtResult } from '../src/fmt.ts';
-import { CHECK_RULES, FAMILY_INVARIANTS, formatRules } from '../src/check-rules.ts';
+import {
+  migrateFile,
+  migratePackage,
+  type MigrationResult,
+} from '../src/migrate.ts';
+import {
+  CHECK_RULES,
+  FAMILY_INVARIANTS,
+  formatRules,
+} from '../src/check-rules.ts';
 import { MANIFEST_FACETS } from '../src/ser-des/config/manifestSchema.ts';
 import { explainRule } from '../src/check-explain.ts';
 import { CONSTRUCTS } from '../src/ser-des/config/index.ts';
@@ -242,7 +258,9 @@ function checkCli(args: string[]): void {
     console.log('primmel check — the manifest schema (CRITIQUE-2 #10)\n');
     console.log('facet            arity        vocabulary  rules  note');
     for (const f of MANIFEST_FACETS) {
-      const kw = f.aliases ? `${f.keyword} (${f.aliases.join('/')})` : f.keyword;
+      const kw = f.aliases
+        ? `${f.keyword} (${f.aliases.join('/')})`
+        : f.keyword;
       console.log(
         `${kw.padEnd(16)} ${f.arity.padEnd(12)} ${(f.vocabulary ? f.vocabulary.join('|') : '').padEnd(10)} ${f.rules.join(',').padEnd(12)} ${f.note}`,
       );
@@ -266,11 +284,13 @@ function checkCli(args: string[]): void {
   let unitsDb: import('./unitsdb').UnitsDbData | undefined;
   if (unitsdbPath !== undefined) {
     try {
-      unitsDb = JSON.parse(readFileSync(unitsdbPath, 'utf8')) as import(
-        './unitsdb'
-      ).UnitsDbData;
+      unitsDb = JSON.parse(
+        readFileSync(unitsdbPath, 'utf8'),
+      ) as import('./unitsdb').UnitsDbData;
     } catch (e) {
-      console.error(`cannot read the unitsdb snapshot at ${unitsdbPath}: ${(e as Error).message}`);
+      console.error(
+        `cannot read the unitsdb snapshot at ${unitsdbPath}: ${(e as Error).message}`,
+      );
       process.exit(2);
     }
   }
@@ -288,24 +308,28 @@ function checkCli(args: string[]): void {
       `\n${CHECK_RULES.length} rules. Default level runs the normal rules; ` +
         '--audit adds the audit rules + the coverage budgets (C55/C72); --strict ' +
         'promotes warnings to errors (KNOWN/budgeted issues excepted).',
-    )
-    console.log('\nfamily invariants (what each family owns — CRITIQUE-2 #9):')
+    );
+    console.log('\nfamily invariants (what each family owns — CRITIQUE-2 #9):');
     for (const [family, invariant] of Object.entries(FAMILY_INVARIANTS)) {
-      console.log(`  ${family.padEnd(15)} ${invariant}`)
+      console.log(`  ${family.padEnd(15)} ${invariant}`);
     }
     // The deprecation ladder's standing surface (spec §16, spec#58):
     // C154's arms render their migration paths here, so an adopter reading
     // a C154 warning finds the target WITHOUT hunting the spec.
-    const deprecated = CONSTRUCTS.filter(c => c.deprecated)
+    const deprecated = CONSTRUCTS.filter(c => c.deprecated);
     if (deprecated.length > 0) {
-      console.log('\ndeprecated constructs (C154 construct-deprecated warns on every use):')
+      console.log(
+        '\ndeprecated constructs (C154 construct-deprecated warns on every use):',
+      );
       for (const c of deprecated) {
-        console.log(`  ${c.keyword} — ${c.deprecated}`)
+        console.log(`  ${c.keyword} — ${c.deprecated}`);
       }
     } else {
-      console.log('\ndeprecated constructs: none — the ladder (warn → error → parse-refuse) is idle.')
+      console.log(
+        '\ndeprecated constructs: none — the ladder (warn → error → parse-refuse) is idle.',
+      );
     }
-    process.exit(0)
+    process.exit(0);
   }
 
   const dir = positional[0];
@@ -355,9 +379,13 @@ function checkCli(args: string[]): void {
   if (coverage) {
     // The normative-text coverage report (TODO.roadmap/26) — silent when
     // the package ships no sources-prd payloads.
-    const report = packageTextCoverageReport(dir, d => loadPackageWithIssues(d));
+    const report = packageTextCoverageReport(dir, d =>
+      loadPackageWithIssues(d),
+    );
     if (report === null) {
-      console.log('\n(no sources-prd payloads — the text-coverage metric is silent)');
+      console.log(
+        '\n(no sources-prd payloads — the text-coverage metric is silent)',
+      );
     } else {
       console.log(`\n${formatTextCoverageReport(report)}`);
     }
@@ -377,7 +405,10 @@ function diffCli(args: string[]): void {
     process.exit(2);
   }
   for (const target of [dirA, dirB, ...locator.values()]) {
-    const problem = readablePackageDirProblem(target, target !== dirA && target !== dirB);
+    const problem = readablePackageDirProblem(
+      target,
+      target !== dirA && target !== dirB,
+    );
     if (problem !== null) {
       console.error(`cannot read package at ${target}: ${problem}`);
       process.exit(2);
@@ -410,12 +441,10 @@ function exportCli(args: string[]): void {
     console.error(EXPORT_USAGE);
     process.exit(2);
   }
-  const { values, positional } = parseArgs(
-    args.slice(1),
-    [],
-    EXPORT_USAGE,
-    ['--out', '--format'],
-  );
+  const { values, positional } = parseArgs(args.slice(1), [], EXPORT_USAGE, [
+    '--out',
+    '--format',
+  ]);
   const dir = positional[0];
   if (!dir || positional.length !== 1) {
     console.error(EXPORT_USAGE);
@@ -541,12 +570,62 @@ function exportCli(args: string[]): void {
   process.exit(0);
 }
 
+function migrateCli(argv: string[]): void {
+  const write = argv.includes('--write');
+  const json = argv.includes('--json');
+  const path = argv.filter(a => !a.startsWith('--'))[0];
+  if (!path || !existsSync(path)) {
+    console.error(
+      `cannot read package at ${path || '(none)'}: no such directory or file`,
+    );
+    process.exit(2);
+  }
+  let result: MigrationResult;
+  try {
+    result = statSync(path).isDirectory()
+      ? migratePackage(path, { write })
+      : (() => {
+          const r = migrateFile(path, { write });
+          return {
+            dir: path,
+            files: [r],
+            written: r.status === 'migrated' && write ? 1 : 0,
+            constructs: r.report?.constructs ?? {},
+            carriers: r.report?.carriers ?? {},
+            migrated: r.constructs,
+            unmapped: r.report?.unmapped ?? [],
+          } as MigrationResult;
+        })();
+  } catch (e) {
+    console.error(`cannot migrate ${path}: ${(e as Error).message}`);
+    process.exit(2);
+  }
+  if (json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    for (const f of result.files) {
+      const out = f.output.startsWith(result.dir + '/')
+        ? f.output.slice(result.dir.length + 1)
+        : f.output;
+      console.log(
+        `  ${f.file.startsWith(result.dir + '/') ? f.file.slice(result.dir.length + 1) : f.file}: ${f.status}${f.status === 'migrated' ? (write ? ` -> ${out}` : ` (would write ${out}; pass --write)`) : ''}`,
+      );
+    }
+    console.log(
+      `migrate: ${result.files.length} files, ${result.migrated} constructs migrated, ${result.written} written, ${result.unmapped.length} unmapped`,
+    );
+  }
+  process.exit(result.unmapped.length > 0 ? 1 : 0);
+}
+
 function fmtCli(argv: string[]): void {
   const check = argv.includes('--check');
   const rest = argv.filter(a => a !== '--check');
   const dir = rest[rest.length - 1];
   if (!dir || !existsSync(dir)) {
-    console.error(`cannot read package at ${dir || '(none)'}: no such directory`);
+    console.error(
+      `cannot read package at ${dir || '(none)'}: no such directory`,
+    );
     process.exit(2);
   }
   let result: FmtResult;
@@ -557,7 +636,9 @@ function fmtCli(argv: string[]): void {
     process.exit(2);
   }
   for (const f of result.files) {
-    const label = f.file.startsWith(dir + '/') ? f.file.slice(dir.length + 1) : f.file;
+    const label = f.file.startsWith(dir + '/')
+      ? f.file.slice(dir.length + 1)
+      : f.file;
     const note =
       f.status === 'formatted'
         ? check
@@ -574,7 +655,13 @@ function fmtCli(argv: string[]): void {
   console.log(
     `fmt: ${result.files.length} files, ${check ? result.files.filter(f => f.status === 'formatted').length + ' would reformat' : result.written + ' written'}, ${unstable} unstable`,
   );
-  process.exit(unstable > 0 ? 2 : check && result.files.some(f => f.status === 'formatted') ? 1 : 0);
+  process.exit(
+    unstable > 0
+      ? 2
+      : check && result.files.some(f => f.status === 'formatted')
+        ? 1
+        : 0,
+  );
 }
 
 const args = process.argv.slice(2);
@@ -590,44 +677,42 @@ async function awaitImportPackCli(): Promise<{
 
 function packCli(args: string[]): void {
   void (async () => {
-  // (the body runs async — the import below awaits)
-  const dirArg = args.find(a => !a.startsWith('--'));
-  const outIx = args.indexOf('--out');
-  const outDir = outIx >= 0 ? args[outIx + 1] : undefined;
-  if (!dirArg || !outDir) {
-    console.error(
-      'usage: primmel pack <package-dir> --out <archive-dir> [--with <pkg-id>=<dir>]…',
-    );
-    process.exit(2);
-  }
-  // The sibling locator, wired the same way check's --with does: the
-  // uses closure composes for the archive (the pack IS the linked
-  // whole, the requires pinning its dependencies).
-  // The --with locator, parsed inline (the same spec the check arm uses):
-  // the uses closure composes for the archive — the pack IS the linked
-  // whole, the manifest pinning its dependencies.
-  const resolvePackage = (id: string): string | undefined => {
-    const eqIx = args.indexOf('--with');
-    let found: string | undefined;
-    for (let i2 = 0; i2 < args.length - 1; i2++) {
-      if (args[i2] === '--with') {
-        const spec = args[i2 + 1]!;
-        const eq = spec.indexOf('=');
-        if (eq > 0 && spec.slice(0, eq) === id) found = spec.slice(eq + 1);
-      }
+    // (the body runs async — the import below awaits)
+    const dirArg = args.find(a => !a.startsWith('--'));
+    const outIx = args.indexOf('--out');
+    const outDir = outIx >= 0 ? args[outIx + 1] : undefined;
+    if (!dirArg || !outDir) {
+      console.error(
+        'usage: primmel pack <package-dir> --out <archive-dir> [--with <pkg-id>=<dir>]…',
+      );
+      process.exit(2);
     }
-    void eqIx;
-    return found;
-  };
-  const { compileAndWritePack } = await awaitImportPackCli();
-  const manifest = compileAndWritePack(
-    resolve(dirArg),
-    resolve(outDir),
-    { resolvePackage },
-  );
-  console.log(
-    `pack: ${manifest.id}@${manifest.version} — ${manifest.files.length} files, ${manifest.requires.length} pinned dependencies → ${outDir}`,
-  );
+    // The sibling locator, wired the same way check's --with does: the
+    // uses closure composes for the archive (the pack IS the linked
+    // whole, the requires pinning its dependencies).
+    // The --with locator, parsed inline (the same spec the check arm uses):
+    // the uses closure composes for the archive — the pack IS the linked
+    // whole, the manifest pinning its dependencies.
+    const resolvePackage = (id: string): string | undefined => {
+      const eqIx = args.indexOf('--with');
+      let found: string | undefined;
+      for (let i2 = 0; i2 < args.length - 1; i2++) {
+        if (args[i2] === '--with') {
+          const spec = args[i2 + 1]!;
+          const eq = spec.indexOf('=');
+          if (eq > 0 && spec.slice(0, eq) === id) found = spec.slice(eq + 1);
+        }
+      }
+      void eqIx;
+      return found;
+    };
+    const { compileAndWritePack } = await awaitImportPackCli();
+    const manifest = compileAndWritePack(resolve(dirArg), resolve(outDir), {
+      resolvePackage,
+    });
+    console.log(
+      `pack: ${manifest.id}@${manifest.version} — ${manifest.files.length} files, ${manifest.requires.length} pinned dependencies → ${outDir}`,
+    );
   })().catch((e: unknown) => {
     console.error(String((e as Error)?.message ?? e));
     process.exit(1);
@@ -642,7 +727,9 @@ function closureCli(args: string[]): void {
   );
   const dir = positional[0];
   if (!dir || positional.length !== 1) {
-    console.error('Usage: primmel closure [--with <pkg-id>=<dir>]… <package-dir>');
+    console.error(
+      'Usage: primmel closure [--with <pkg-id>=<dir>]… <package-dir>',
+    );
     process.exit(2);
   }
   const problem = readablePackageDirProblem(dir, true);
@@ -679,12 +766,12 @@ function closureCli(args: string[]): void {
 function mergeCli(args: string[]): void {
   const usage =
     'Usage: primmel merge --base <dir> --ours <dir> --theirs <dir> [--out <file>] [--with <pkg-id>=<dir>]…';
-  const parsed = parseArgs(
-    args,
-    [],
-    usage,
-    ['--base', '--ours', '--theirs', '--out'],
-  );
+  const parsed = parseArgs(args, [], usage, [
+    '--base',
+    '--ours',
+    '--theirs',
+    '--out',
+  ]);
   for (const required of ['--base', '--ours', '--theirs']) {
     if (!parsed.values.get(required)) {
       console.error(usage);
@@ -692,12 +779,12 @@ function mergeCli(args: string[]): void {
     }
   }
   const locator = parsed.locator;
-  const resolve = locator.size
-    ? (id: string) => locator.get(id)
-    : undefined;
+  const resolve = locator.size ? (id: string) => locator.get(id) : undefined;
   const load = (flag: string) => {
     const dir = parsed.values.get(flag)!;
-    const { standard } = loadPackageWithIssues(dir, { resolvePackage: resolve });
+    const { standard } = loadPackageWithIssues(dir, {
+      resolvePackage: resolve,
+    });
     if (!standard) {
       console.error(`merge: ${dir} did not load`);
       process.exit(2);
@@ -709,7 +796,9 @@ function mergeCli(args: string[]): void {
   const theirs = load('--theirs');
   const r = mergeStandards(base, ours, theirs);
 
-  console.log(`merge: ${r.dispositions.length} disposition(s), ${r.conflicts.length} conflict(s)`);
+  console.log(
+    `merge: ${r.dispositions.length} disposition(s), ${r.conflicts.length} conflict(s)`,
+  );
   const byOutcome = new Map<string, number>();
   for (const d of r.dispositions) {
     byOutcome.set(d.outcome, (byOutcome.get(d.outcome) ?? 0) + 1);
@@ -719,7 +808,9 @@ function mergeCli(args: string[]): void {
   }
   for (const c of r.conflicts) {
     if (c.element) {
-      console.log(`  CONFLICT ${c.key}: modify/delete — ours changed, theirs removed`);
+      console.log(
+        `  CONFLICT ${c.key}: modify/delete — ours changed, theirs removed`,
+      );
     } else {
       for (const f of c.fields) {
         console.log(
@@ -756,6 +847,8 @@ if (args[0] === 'diff') {
   void packCli(args.slice(1));
 } else if (args[0] === 'fmt') {
   fmtCli(args.slice(1));
+} else if (args[0] === 'migrate') {
+  migrateCli(args.slice(1));
 } else {
   checkCli(args); // back-compat: `primmel [flags] <dir>`
 }

@@ -33,6 +33,12 @@ import resolveFromConfig from './resolve';
 import { PARSER_CONFIG, RESOLVER_CONFIG } from './config';
 import { preprocessIncludes } from './includes';
 import {
+  canonicalSourceToLegacy,
+  isCanonicalLmlSource,
+  preprocessCanonicalRequires,
+} from '../lml/index';
+import { canonicalManifestDocs } from '../lml/state';
+import {
   findWorkspaceLocators,
   localEndpointDir,
   type ClosureEntry,
@@ -60,11 +66,22 @@ function collectPrlFiles(dir: string): string[] {
   if (!existsSync(dir)) {
     return out;
   }
-  for (const entry of readdirSync(dir).sort()) {
+  const entries = readdirSync(dir).sort();
+  const lmlStems = new Set(
+    entries
+      .filter(e => e.endsWith('.lml'))
+      .map(e => e.slice(0, -'.lml'.length)),
+  );
+  for (const entry of entries) {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
       out.push(...collectPrlFiles(full));
-    } else if (entry.endsWith('.prl') || entry.endsWith('.mmel')) {
+    } else if (entry.endsWith('.lml')) {
+      out.push(full);
+    } else if (
+      (entry.endsWith('.prl') || entry.endsWith('.mmel')) &&
+      !lmlStems.has(entry.replace(/\.(prl|mmel)$/, ''))
+    ) {
       out.push(full);
     }
   }
@@ -95,10 +112,21 @@ export function packageFiles(dir: string): PackageFile[] {
     const full = join(abs, entry);
     if (
       statSync(full).isFile() &&
-      (entry.endsWith('.prl') || entry.endsWith('.mmel')) &&
+      (entry.endsWith('.prl') ||
+        entry.endsWith('.mmel') ||
+        (entry.endsWith('.lml') &&
+          entry !== '.primmel-allowlist.lml' &&
+          entry !== 'profile.lml')) &&
       entry !== 'package.primmel' &&
       entry !== '.primmel-allowlist.prl'
     ) {
+      const lml = full.replace(/\.(prl|mmel)$/, '.lml');
+      if (
+        (entry.endsWith('.prl') || entry.endsWith('.mmel')) &&
+        existsSync(lml)
+      ) {
+        continue;
+      }
       content.push(full);
     }
   }
@@ -267,7 +295,17 @@ function chunkify(files: PackageFile[]): FileChunk[] {
     if (f.role !== 'content') {
       continue;
     }
-    const text = preprocessIncludes(f.path);
+    let text: string;
+    if (f.path.endsWith('.lml')) {
+      const raw = preprocessCanonicalRequires(f.path);
+      if (isCanonicalLmlSource(raw)) {
+        text = canonicalSourceToLegacy(raw, { file: f.path }).legacy;
+      } else {
+        text = preprocessIncludes(f.path);
+      }
+    } else {
+      text = preprocessIncludes(f.path);
+    }
     chunks.push({ path: f.path, text, start: offset, lineStart: line });
     offset += text.length + 2;
     line += countNewlines(text) + 2;
@@ -318,11 +356,20 @@ export function readPackageManifest(path: string): PackageManifest {
       `loadPackage: no package.primmel found in ${resolve(path)}`,
     );
   }
-  const text = readFileSync(manifestPath, 'utf8');
+  let text = readFileSync(manifestPath, 'utf8');
+  const canonicalDoc = isCanonicalLmlSource(text)
+    ? canonicalSourceToLegacy(text, { file: manifestPath }).doc
+    : undefined;
+  if (canonicalDoc) {
+    text = canonicalSourceToLegacy(text, { file: manifestPath }).legacy;
+  }
   const ctx = { packageManifest: null as PackageManifest | null };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   parsePackage(text)(ctx as any);
   const manifest = ctx.packageManifest;
+  if (manifest && canonicalDoc) {
+    canonicalManifestDocs.set(manifest, canonicalDoc);
+  }
   if (!manifest || !manifest.id) {
     throw new Error(
       `loadPackage: ${manifestPath} is not a valid package manifest`,

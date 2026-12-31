@@ -1,0 +1,27 @@
+lml "1.0"
+
+require "primmel/1.0"
+require "selm/1.0"
+
+namespace primmel {
+  uri "urn:primmel:vocab:"
+  prefix "primmel"
+}
+
+namespace selm {
+  uri "https://www.selagraph.org/ns/selm#"
+  prefix "selm"
+}
+
+instance "metrology" primmel::Symbol {
+  type = "number"
+  unit = "kg"
+}
+
+instance "doc-1" selm::Document {
+  title = "The Selagraph document"
+  regions = [
+    instance selm::Region { id = "scope" role = "normative" }
+  ]
+  extensions = { "opaque-expression": "(a + b) / c" }
+}
