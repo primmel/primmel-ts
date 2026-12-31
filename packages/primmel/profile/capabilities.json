@@ -55,13 +55,13 @@
   "requires": [
     "primmel/1.0"
   ],
-  "classes": 168,
+  "classes": 169,
   "enums": 27,
   "constructs": 106,
   "files": {
     "model": "primmel-1.0.lml",
     "manifest": "primmel-1.0.primmel",
-    "model_sha256": "7e9c060166fe4863bc0d68843ecad6baebce76e7ef7a730567ff0ba732f4df17",
-    "manifest_sha256": "aeb918b0d4633f9eca7e04c2548442b55372632c34d1067dfa211a5553e2ea1e"
+    "model_sha256": "b1f70695f051c73f883a8b6260c5e044b8fa1e129ebbd2022a430d53ea8d9774",
+    "manifest_sha256": "0c5b28b9f87d65b8397fc3398df49a26a897a14e6d7e01f2045fda58816dbd5b"
   }
 }

@@ -4,7 +4,7 @@ require "primmel/1.0"
 
 namespace primmel {
   uri "urn:primmel:vocab:"
-  prefix "primmel"
+  prefix primmel
 }
 
 namespace acme_thermal {
@@ -12,122 +12,232 @@ namespace acme_thermal {
   prefix "acme-thermal"
 }
 
-instance "drift_error" primmel::Verdict {
-  quantity = instance primmel::QuantitySpec { quantity_kind = "temperature_diff" unit = "K" }
-  derive = instance primmel::Expression { dialect = "ocl" source = "abs(served_temp - reference_temp)" }
-  inputs = [ "reference_temp" ]
-}
+instances {
+  primmel::Verdict "drift_error" {
+    quantity = instance primmel::QuantitySpec {
+      quantity_kind = "temperature_diff"
 
-instance "reference_temp" primmel::Symbol {
-  type = "number"
-  unit = "degC"
-  quantity_kind = "temperature"
-}
-
-instance "served_temp" primmel::Symbol {
-  type = "number"
-  unit = "degC"
-  quantity_kind = "temperature"
-}
-
-instance "drift_bound" primmel::Symbol {
-  type = "number"
-  unit = "K"
-  quantity_kind = "temperature_diff"
-  origin = "declared"
-}
-
-instance "/req/thermal/drift" primmel::Requirement {
-  label = "The chamber drift bound"
-  limits = [
-    instance primmel::Limit {
-      args = [
-        instance primmel::ArgBinding { name = "d" source = "verdict:drift_error" kind = "verdict" }
-        instance primmel::ArgBinding { name = "mu" source = "symbol:drift_bound" kind = "symbol" }
-      ]
-      assertion = instance primmel::Expression { dialect = "ocl" source = "d <= mu" }
-    }
-  ]
-  verification = instance primmel::Verification { method = "testing" }
-}
-
-instance "u_drift" primmel::UncertaintyBudget {
-  target = "drift_error"
-  coverage = instance primmel::CoverageFactor { k = 2 }
-  components = [
-    instance primmel::BudgetComponent {
-      id = "u_cal"
-      type = "B"
-      distribution = "rectangular"
-      half_width = "0.25"
       unit = "K"
-      refs = [
-        instance primmel::Ref {
-          predicate = "derives-from"
-          target = "urn:example:cert:2026#clause-4.2"
-          role = "provenance"
+    }
+
+    derive = instance primmel::Expression {
+      dialect = "ocl"
+
+      source = "abs(served_temp - reference_temp)"
+    }
+
+    inputs = ["reference_temp"]
+  }
+
+  primmel::Symbol "reference_temp" {
+    type = "number"
+
+    unit = "degC"
+
+    quantity_kind = "temperature"
+  }
+
+  primmel::Symbol "served_temp" {
+    type = "number"
+
+    unit = "degC"
+
+    quantity_kind = "temperature"
+  }
+
+  primmel::Symbol "drift_bound" {
+    type = "number"
+
+    unit = "K"
+
+    quantity_kind = "temperature_diff"
+
+    origin = "declared"
+  }
+
+  primmel::Requirement "/req/thermal/drift" {
+    label = "The chamber drift bound"
+
+    limits = [
+      instance primmel::Limit {
+        args = [
+          instance primmel::ArgBinding {
+            name = "d"
+
+            source = "verdict:drift_error"
+
+            kind = "verdict"
+          }
+
+          instance primmel::ArgBinding {
+            name = "mu"
+
+            source = "symbol:drift_bound"
+
+            kind = "symbol"
+          }
+        ]
+
+        assertion = instance primmel::Expression {
+          dialect = "ocl"
+
+          source = "d <= mu"
         }
-      ]
-      definition = "The calibration certificate's half-width."
-    }
-    instance primmel::BudgetComponent { id = "u_rep" type = "A" series = "chamber_drift_series" }
-  ]
-}
-
-instance "/conf/drift-check" primmel::ConformanceTest {
-  label = "The chamber drift check"
-  type = "Testing"
-  targets = [ "/req/thermal/drift" ]
-  variables = [
-    instance primmel::Variable {
-      id = "reference_temp"
-      type = "number"
-      unit = "degC"
-      source = "measured"
-    }
-    instance primmel::Variable { id = "served_temp" type = "number" unit = "degC" source = "measured" }
-    instance primmel::Variable {
-      id = "chamber_drift_series"
-      type = "number"
-      unit = "K"
-      source = "measured"
-      series = instance primmel::Series {
-        axis = instance primmel::SeriesAxis { id = "time" unit = "s" }
-        cell = instance primmel::SeriesCell { id = "chamber_drift_series" unit = "K" }
       }
-    }
-  ]
-  result_forms = [ "drift-record" ]
-}
+    ]
 
-instance "conformance_test:/conf/drift-check:acceptance_criteria" primmel::Check {
-  expression = instance primmel::Expression { dialect = "ocl" source = "true" }
-  refs = [
-    instance primmel::Ref {
-      predicate = "derives-from"
-      target = "conformance_test:/conf/drift-check"
-      role = "provenance"
+    verification = instance primmel::Verification {
+      method = "testing"
     }
-  ]
-}
+  }
 
-instance "chamber_states" primmel::StateMachine {
-  kind = "operational"
-  initial = "idle"
-  states = [
-    instance primmel::State { id = "idle" }
-    instance primmel::State { id = "running" }
-  ]
-  transitions = [
-    instance primmel::Transition {
-      id = "heat_up"
-      from = [ "idle" ]
-      to = "running"
+  primmel::UncertaintyBudget "u_drift" {
+    target = "drift_error"
+
+    coverage = instance primmel::CoverageFactor {
+      k = 2
     }
-  ]
-}
 
-instance "thermal_chamber" primmel::Subject {
-  has = instance primmel::SubjectHas { state = "chamber_states" }
-  label = "The thermal chamber"
+    components = [
+      instance primmel::BudgetComponent {
+        id = "u_cal"
+
+        type = "B"
+
+        distribution = "rectangular"
+
+        half_width = "0.25"
+
+        unit = "K"
+
+        refs = [
+          instance primmel::Ref {
+            predicate = "derives-from"
+
+            target = "urn:example:cert:2026#clause-4.2"
+
+            role = "provenance"
+          }
+        ]
+
+        definition = "The calibration certificate's half-width."
+      }
+
+      instance primmel::BudgetComponent {
+        id = "u_rep"
+
+        type = "A"
+
+        series = "chamber_drift_series"
+      }
+    ]
+  }
+
+  primmel::ConformanceTest "/conf/drift-check" {
+    label = "The chamber drift check"
+
+    type = "Testing"
+
+    targets = ["/req/thermal/drift"]
+
+    variables = [
+      instance primmel::Variable {
+        id = "reference_temp"
+
+        type = "number"
+
+        unit = "degC"
+
+        source = "measured"
+      }
+
+      instance primmel::Variable {
+        id = "served_temp"
+
+        type = "number"
+
+        unit = "degC"
+
+        source = "measured"
+      }
+
+      instance primmel::Variable {
+        id = "chamber_drift_series"
+
+        type = "number"
+
+        unit = "K"
+
+        source = "measured"
+
+        series = instance primmel::Series {
+          axis = instance primmel::SeriesAxis {
+            id = "time"
+
+            unit = "s"
+          }
+
+          cell = instance primmel::SeriesCell {
+            id = "chamber_drift_series"
+
+            unit = "K"
+          }
+        }
+      }
+    ]
+
+    result_forms = ["drift-record"]
+  }
+
+  primmel::Check "conformance_test:/conf/drift-check:acceptance_criteria" {
+    expression = instance primmel::Expression {
+      dialect = "ocl"
+
+      source = "true"
+    }
+
+    refs = [
+      instance primmel::Ref {
+        predicate = "derives-from"
+
+        target = "conformance_test:/conf/drift-check"
+
+        role = "provenance"
+      }
+    ]
+  }
+
+  primmel::StateMachine "chamber_states" {
+    kind = "operational"
+
+    initial = "idle"
+
+    states = [
+      instance primmel::State {
+        id = "idle"
+      }
+
+      instance primmel::State {
+        id = "running"
+      }
+    ]
+
+    transitions = [
+      instance primmel::Transition {
+        id = "heat_up"
+
+        from = ["idle"]
+
+        to = "running"
+      }
+    ]
+  }
+
+  primmel::Subject "thermal_chamber" {
+    has = instance primmel::SubjectHas {
+      state = "chamber_states"
+    }
+
+    label = "The thermal chamber"
+  }
 }

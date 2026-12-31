@@ -213,21 +213,14 @@ function instanceAttr(inst: LmlInstance, key: string): LmlValue | undefined {
 }
 
 /** The manifest validation (PRFL-012 / C195): required attributes and
- *  their expected values for a primmel::Profile instance. */
+ *  their expected values for a primmel::Profile instance, following the
+ *  LutaML Profile 1 RS 3010 manifest contract (name, version, namespace,
+ *  uri, optional evaluator, constructs). */
 export function validateProfileManifestInstance(
   inst: LmlInstance,
 ): LmlDiagnostic[] {
   const diagnostics: LmlDiagnostic[] = [];
-  const required = [
-    'name',
-    'version',
-    'namespace',
-    'prefix',
-    'uri',
-    'lml',
-    'evaluator',
-    'constructs',
-  ];
+  const required = ['name', 'version', 'namespace', 'uri', 'constructs'];
   for (const key of required) {
     if (!inst.attributes.some(a => a.key === key)) {
       diagnostics.push({
@@ -258,52 +251,93 @@ export function validateProfileManifestInstance(
       severity: 'error',
     });
   }
-  if (str('namespace') !== PRIMMEL_NAMESPACE_URI) {
+  if (str('namespace') !== PRIMMEL_NAMESPACE_PREFIX) {
     diagnostics.push({
       code: 'PRFL-012',
-      message: `profile manifest namespace must be "${PRIMMEL_NAMESPACE_URI}"`,
+      message: `profile manifest namespace must be "${PRIMMEL_NAMESPACE_PREFIX}"`,
       span: inst.span,
       severity: 'error',
     });
   }
-  if (str('prefix') !== PRIMMEL_NAMESPACE_PREFIX) {
+  if (str('uri') !== PRIMMEL_NAMESPACE_URI) {
     diagnostics.push({
       code: 'PRFL-012',
-      message: `profile manifest prefix must be "${PRIMMEL_NAMESPACE_PREFIX}"`,
+      message: `profile manifest uri must be "${PRIMMEL_NAMESPACE_URI}"`,
       span: inst.span,
       severity: 'error',
     });
   }
-  // evaluator capabilities (PRFL-007): a declared required capability
-  // the reference evaluator does not provide is reported.
+  // evaluator is optional in the Profile 1 contract; when present it is
+  // the semantics-provider identifier string. A legacy evaluator instance
+  // is still checked for the declared reference evaluator capabilities.
   const evaluator = instanceAttr(inst, 'evaluator');
-  if (evaluator?.kind === 'instance' && evaluator.instance) {
-    const ev = evaluator.instance;
-    const evName = instanceAttr(ev, 'name');
-    if (evName?.kind === 'string' && evName.value === 'primmel-ts') {
-      const caps = instanceAttr(ev, 'capabilities');
-      const list = caps ? valueStrings(caps) : [];
-      for (const cap of PRIMMEL_EVALUATOR_CAPABILITIES) {
-        if (!list.includes(cap) && list.length > 0) {
+  if (evaluator !== undefined) {
+    if (evaluator.kind === 'string') {
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(evaluator.value ?? '')) {
+        diagnostics.push({
+          code: 'PRFL-012',
+          message: `profile manifest evaluator identifier "${evaluator.value ?? ''}" is malformed`,
+          span: inst.span,
+          severity: 'error',
+        });
+      }
+    } else if (evaluator.kind === 'instance' && evaluator.instance) {
+      const ev = evaluator.instance;
+      const evName = instanceAttr(ev, 'name');
+      if (evName?.kind === 'string' && evName.value === 'primmel-ts') {
+        const caps = instanceAttr(ev, 'capabilities');
+        const list = caps ? valueStrings(caps) : [];
+        for (const cap of PRIMMEL_EVALUATOR_CAPABILITIES) {
+          if (!list.includes(cap) && list.length > 0) {
+            diagnostics.push({
+              code: 'PRFL-007',
+              message: `evaluator "${evName.value}" does not declare capability "${cap}"`,
+              span: ev.span,
+              severity: 'error',
+            });
+          }
+        }
+      }
+    } else {
+      diagnostics.push({
+        code: 'PRFL-012',
+        message: 'profile manifest evaluator must be a string identifier',
+        span: inst.span,
+        severity: 'error',
+      });
+    }
+  }
+  // constructs must be a non-empty list of construct names
+  const constructs = instanceAttr(inst, 'constructs');
+  if (constructs !== undefined) {
+    if (constructs.kind !== 'list') {
+      diagnostics.push({
+        code: 'PRFL-012',
+        message: 'profile manifest constructs must be a list',
+        span: inst.span,
+        severity: 'error',
+      });
+    } else {
+      const items = constructs.items ?? [];
+      if (items.length === 0) {
+        diagnostics.push({
+          code: 'PRFL-012',
+          message: 'profile manifest constructs list is empty',
+          span: inst.span,
+          severity: 'error',
+        });
+      }
+      for (const item of items) {
+        if (item.kind !== 'string') {
           diagnostics.push({
-            code: 'PRFL-007',
-            message: `evaluator "${evName.value}" does not declare capability "${cap}"`,
-            span: ev.span,
+            code: 'PRFL-012',
+            message: 'profile manifest constructs entries must be strings',
+            span: item.span ?? inst.span,
             severity: 'error',
           });
         }
       }
     }
-  }
-  // constructs list must name the construct descriptors of the profile
-  const constructs = instanceAttr(inst, 'constructs');
-  if (constructs?.kind === 'list' && (constructs.items ?? []).length === 0) {
-    diagnostics.push({
-      code: 'PRFL-012',
-      message: 'profile manifest constructs list is empty',
-      span: inst.span,
-      severity: 'error',
-    });
   }
   return diagnostics;
 }

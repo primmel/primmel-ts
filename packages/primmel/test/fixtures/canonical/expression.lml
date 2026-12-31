@@ -4,33 +4,59 @@ require "primmel/1.0"
 
 namespace primmel {
   uri "urn:primmel:vocab:"
-  prefix "primmel"
+  prefix primmel
 }
 
-instance "drift" primmel::Verdict {
-  quantity = instance primmel::QuantitySpec { quantity_kind = "temperature_diff" unit = "K" }
-  derive = instance primmel::Expression {
-    dialect = "ocl"
-    source = "abs(served_temp - reference_temp)"
-    body = instance primmel::ExprNode {
-      kind = "call"
-      callee = "abs"
-      arguments = [
-        instance primmel::ExprNode {
-          kind = "binary"
-          operator = "-"
-          left = instance primmel::ExprNode { kind = "path" path = "served_temp" }
-          right = instance primmel::ExprNode { kind = "path" path = "reference_temp" }
-        }
-      ]
+instances {
+  primmel::Verdict "drift" {
+    quantity = instance primmel::QuantitySpec {
+      quantity_kind = "temperature_diff"
+
+      unit = "K"
     }
-  }
-  inputs = [ "reference_temp" ]
-}
 
-instance "mass_value" primmel::Quantity {
-  value = "2.10"
-  unit = "kg"
-  quantity_kind = "mass"
-  origin = "declared"
+    derive = instance primmel::Expression {
+      dialect = "ocl"
+
+      source = "abs(served_temp - reference_temp)"
+
+      body = instance primmel::ExprNode {
+        kind = "call"
+
+        callee = "abs"
+
+        arguments = [
+          instance primmel::ExprNode {
+            kind = "binary"
+
+            operator = "-"
+
+            left = instance primmel::ExprNode {
+              kind = "path"
+
+              path = "served_temp"
+            }
+
+            right = instance primmel::ExprNode {
+              kind = "path"
+
+              path = "reference_temp"
+            }
+          }
+        ]
+      }
+    }
+
+    inputs = ["reference_temp"]
+  }
+
+  primmel::Quantity "mass_value" {
+    value = "2.10"
+
+    unit = "kg"
+
+    quantity_kind = "mass"
+
+    origin = "declared"
+  }
 }

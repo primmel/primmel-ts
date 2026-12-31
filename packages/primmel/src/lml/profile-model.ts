@@ -297,6 +297,8 @@ export const PROFILE_CLASSES: Record<string, ProfileClassDef> = {
   ConformanceTest: {
     attributes: [
       'id',
+      'requirement',
+      'method',
       'label',
       'type',
       'targets',
@@ -484,6 +486,10 @@ export const PROFILE_CLASSES: Record<string, ProfileClassDef> = {
     attributes: ['name', 'role', 'capabilities', 'foreign', 'uri'],
     types: {},
   },
+  Evidence: {
+    attributes: ['id', 'verdict', 'artifact', 'label', 'definition', 'refs'],
+    types: {},
+  },
   ExclusiveGateway: {
     attributes: ['id', 'label'],
     types: { label: 'a Step with kind = gateway' },
@@ -560,6 +566,7 @@ export const PROFILE_CLASSES: Record<string, ProfileClassDef> = {
   Form: {
     attributes: [
       'id',
+      'title',
       'label',
       'data_class',
       'conformance_process',
@@ -631,6 +638,7 @@ export const PROFILE_CLASSES: Record<string, ProfileClassDef> = {
   Limit: {
     attributes: [
       'id',
+      'expression',
       'args',
       'guard',
       'assertion',
@@ -767,7 +775,15 @@ export const PROFILE_CLASSES: Record<string, ProfileClassDef> = {
     types: {},
   },
   Passport: {
-    attributes: ['id', 'upi', 'carrier', 'public', 'restricted', 'authority'],
+    attributes: [
+      'id',
+      'subject',
+      'upi',
+      'carrier',
+      'public',
+      'restricted',
+      'authority',
+    ],
     types: { upi: 'Upi', carrier: 'Carrier' },
   },
   Policy: {
@@ -939,6 +955,7 @@ export const PROFILE_CLASSES: Record<string, ProfileClassDef> = {
   Requirement: {
     attributes: [
       'id',
+      'statement',
       'label',
       'definition',
       'binds_to',
@@ -1026,7 +1043,15 @@ export const PROFILE_CLASSES: Record<string, ProfileClassDef> = {
   StartEvent: { attributes: ['id', 'label', 'refs'], types: {} },
   State: { attributes: ['id', 'label'], types: {} },
   StateMachine: {
-    attributes: ['id', 'kind', 'initial', 'states', 'transitions', 'refs'],
+    attributes: [
+      'id',
+      'statement',
+      'kind',
+      'initial',
+      'states',
+      'transitions',
+      'refs',
+    ],
     types: {
       kind: 'enum StateMachineKind',
       states: 'State',
@@ -1069,7 +1094,17 @@ export const PROFILE_CLASSES: Record<string, ProfileClassDef> = {
     types: { parameters: 'Parameter', fields: 'Field' },
   },
   Subject: {
-    attributes: ['id', 'extends', 'is', 'has', 'does', 'definition', 'refs'],
+    attributes: [
+      'id',
+      'name',
+      'kind',
+      'extends',
+      'is',
+      'has',
+      'does',
+      'definition',
+      'refs',
+    ],
     types: { is: 'SubjectIs', has: 'SubjectHas', does: 'SubjectDoes' },
   },
   SubjectDoes: { attributes: ['behaviors', 'process', 'steps'], types: {} },
@@ -1219,6 +1254,8 @@ export const PROFILE_CLASSES: Record<string, ProfileClassDef> = {
   Verdict: {
     attributes: [
       'id',
+      'test',
+      'result',
       'symbol',
       'behavior',
       'quantity',

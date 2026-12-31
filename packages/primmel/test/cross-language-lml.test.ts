@@ -165,23 +165,14 @@ describe('cross-language canonical LML fixtures: parse and fixed point', () => {
       assert.equal(parsedInput.sourceForm, 'canonical');
       assert.equal(parsedExpected.sourceForm, 'canonical');
 
-      // Primmel's formatter is deterministic and a textual fixed point on
-      // every shared fixture (including the RS 3001 input documents).
+      // Primmel's canonical formatter emits exactly the shared testsuite
+      // canonical LML bytes from both the input and the expected form, and
+      // is a textual fixed point on them.
       const fromInput = formatLmlDocument(parsedInput);
-      assert.equal(formatLmlDocument(parseLml(fromInput)), fromInput);
+      assert.equal(fromInput, expected);
       const fromExpected = formatLmlDocument(parsedExpected);
-      assert.equal(formatLmlDocument(parseLml(fromExpected)), fromExpected);
-
-      // Formatting preserves the parsed model losslessly (same semantic
-      // content after a full Primmel round trip).
-      assert.deepEqual(
-        normDocument(parseLml(fromInput)),
-        normDocument(parsedInput),
-      );
-      assert.deepEqual(
-        normDocument(parseLml(fromExpected)),
-        normDocument(parsedExpected),
-      );
+      assert.equal(fromExpected, expected);
+      assert.equal(formatLmlDocument(parseLml(fromInput)), fromInput);
     });
   }
 
@@ -306,6 +297,7 @@ describe('cross-language: primmel profile instances round-trip', () => {
     });
 
     const out = formatLmlDocument(doc);
+    assert.equal(out, src);
     assert.equal(formatLmlDocument(parseLml(out)), out);
     assert.deepEqual(
       parseLml(out).instances.map(normInstance),
@@ -323,6 +315,7 @@ describe('cross-language: primmel profile instances round-trip', () => {
     assert.equal(doc.instances[0]!.type, 'selm::Profile');
     assert.equal(doc.instances[0]!.name, 'selm');
     const out = formatLmlDocument(doc);
+    assert.equal(out, src);
     assert.equal(formatLmlDocument(parseLml(out)), out);
     assert.deepEqual(
       parseLml(out).instances.map(normInstance),
@@ -330,26 +323,21 @@ describe('cross-language: primmel profile instances round-trip', () => {
     );
   });
 
-  it('known gap: Primmel profile-model validation reports PRFL-005/006 on the shared primmel profile fixture, without rejecting it', () => {
-    // The testsuite's pinned primmel profile model declares
-    // Subject{name,kind}, Requirement{id,statement,obligation},
-    // Limit{id,expression}, ConformanceTest{id,requirement,method},
-    // Verdict{id,test,result} and Evidence{id,verdict,artifact}; Primmel's
-    // Annex A profile model has a different class/attribute set. Parsing and
-    // formatting still preserve the document losslessly (asserted above).
+  it('validates the shared primmel profile fixture cleanly (no PRFL-005/006 errors)', () => {
     const doc = parseLml(readFixture('primmel-profile', 'canonical'));
-    const codes = validateLmlDocument(doc).map(d => d.code);
-    assert.ok(codes.includes('PRFL-005'));
-    assert.ok(codes.includes('PRFL-006'));
+    const errors = validateLmlDocument(doc).filter(d => d.severity === 'error');
+    assert.deepEqual(errors, []);
   });
 
-  it("known gap: the shared primmel profile manifest uses the RS 3010 manifest shape, not Primmel's prefix/lml manifest shape", () => {
+  it('validates the shared primmel profile manifest cleanly (no PRFL-012 errors)', () => {
     const src = readFileSync(
       join(PROFILES, 'primmel', '1.0', 'manifest.lml'),
       'utf8',
     );
-    const codes = validateLmlDocument(parseLml(src)).map(d => d.code);
-    assert.ok(codes.includes('PRFL-012'));
+    const errors = validateLmlDocument(parseLml(src)).filter(
+      d => d.severity === 'error',
+    );
+    assert.deepEqual(errors, []);
   });
 });
 
@@ -381,8 +369,8 @@ describe('cross-language: foreign and unknown profiles are preserved, not reject
       reparsed.instances.map(normInstance),
       doc.instances.map(normInstance),
     );
-    assert.match(out, /instance "asciimath" selm::Surface/);
-    assert.match(out, /instance "has-samples" selm::Assertion/);
+    assert.match(out, /selm::Surface "asciimath"/);
+    assert.match(out, /selm::Assertion "has-samples"/);
   });
 
   it('mixed-profile: selm::Node is preserved alongside primmel::Requirement', () => {
@@ -452,7 +440,7 @@ describe('cross-language: foreign and unknown profiles are preserved, not reject
     assert.match(out, /class Widget \{/);
     assert.match(out, /attribute code, String/);
     assert.match(out, /attribute grade, String/);
-    assert.match(out, /instance "widget-1" AcmeRegistry::Widget/);
+    assert.match(out, /AcmeRegistry::Widget "widget-1"/);
   });
 
   it('foreign execution is refused with PRFL-009 until an evaluator is registered', () => {
@@ -469,29 +457,20 @@ describe('cross-language: foreign and unknown profiles are preserved, not reject
   });
 });
 
-describe('cross-language: canonical-form divergence (identified)', () => {
-  it('Primmel canonical form is a fixed point but is textually distinct from the testsuite RS 3001 bytes', () => {
-    // Primmel's formatter (MN 115 clause 11) emits top-level
-    // `instance "name" Type`, quoted namespace scalars, profile attribute
-    // order and no blank lines between instance attributes; the testsuite
-    // fixtures use the RS 3001 canonical form (`instances { Type "name" }`,
-    // bare namespace scalars, authored order, one blank line between
-    // members). Both forms parse to the same semantic model (asserted above).
-    for (const name of [
-      'primmel-profile',
-      'mixed-profile',
-      'selm-extensions',
-      'unknown-profile',
-    ] as const) {
-      const expected = readFixture(name, 'canonical');
+describe('cross-language: canonical-form exact bytes', () => {
+  it('emits the testsuite RS 3001 canonical bytes for every shared fixture pair and manifest', () => {
+    for (const name of CANONICAL_FIXTURES) {
       const input = readFixture(name, 'input');
-      const out = formatLmlDocument(parseLml(input));
-      assert.notEqual(out, expected);
-      assert.equal(formatLmlDocument(parseLml(out)), out);
-      assert.deepEqual(
-        parseLml(out).instances.map(normInstance),
-        parseLml(expected).instances.map(normInstance),
+      const expected = readFixture(name, 'canonical');
+      assert.equal(formatLmlDocument(parseLml(input)), expected);
+      assert.equal(formatLmlDocument(parseLml(expected)), expected);
+    }
+    for (const profile of ['primmel', 'selm'] as const) {
+      const src = readFileSync(
+        join(PROFILES, profile, '1.0', 'manifest.lml'),
+        'utf8',
       );
+      assert.equal(formatLmlDocument(parseLml(src)), src);
     }
   });
 });

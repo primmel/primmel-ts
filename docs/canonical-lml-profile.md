@@ -11,21 +11,21 @@ classes declared by the `primmel/1.0` profile model in the reserved namespace
 
 ## Layout
 
-| Path | Content |
-|---|---|
-| `packages/primmel/src/lml/parser.ts` | canonical LML 1.0 parser (spans, comments, lists/maps/instances, foreign nodes, PRFL-004 detection) |
-| `packages/primmel/src/lml/formatter.ts` | canonical LML formatter (two-space indent, prologue/require/namespace ordering, instance attribute order from the profile model, `\"`/`\\` quoting) |
-| `packages/primmel/src/lml/profile.ts` | profile validation and PRFL diagnostics, foreign-profile execution delegation/refusal (PRFL-009) |
-| `packages/primmel/src/lml/profile-model.ts` | generated profile class/enum metadata (attribute order, types, closed vocabularies) |
-| `packages/primmel/src/lml/expr.ts` | structured `primmel::Expression` / `ExprNode` projection of the kernel expression AST; verbatim `source` |
-| `packages/primmel/src/lml/legacy-bridge.ts` | the migration lens: legacy `.prl` ↔ canonical LML declarations |
-| `packages/primmel/src/lml/index.ts` | public surface + canonical file `require` preprocessing |
-| `packages/primmel/profile/primmel-1.0.lml` | the canonical LML profile model (all profile classes and enums) |
-| `packages/primmel/profile/primmel-1.0.primmel` | the `primmel::Profile` manifest instance (capabilities, evaluator, construct descriptors) |
-| `packages/primmel/profile/capabilities.json` | machine-readable capability manifest with file checksums |
-| `packages/primmel/scripts/profile-package.mts` | generator + `--check` drift gate |
+| Path                                             | Content                                                                                                                                                                                                      |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/primmel/src/lml/parser.ts`             | canonical LML 1.0 parser (spans, comments, lists/maps/instances, foreign nodes, PRFL-004 detection)                                                                                                          |
+| `packages/primmel/src/lml/formatter.ts`          | canonical LML formatter (two-space indent, prologue/require/namespace ordering, instance attribute order from the profile model, `\"`/`\\` quoting)                                                          |
+| `packages/primmel/src/lml/profile.ts`            | profile validation and PRFL diagnostics, foreign-profile execution delegation/refusal (PRFL-009)                                                                                                             |
+| `packages/primmel/src/lml/profile-model.ts`      | generated profile class/enum metadata (attribute order, types, closed vocabularies)                                                                                                                          |
+| `packages/primmel/src/lml/expr.ts`               | structured `primmel::Expression` / `ExprNode` projection of the kernel expression AST; verbatim `source`                                                                                                     |
+| `packages/primmel/src/lml/legacy-bridge.ts`      | the migration lens: legacy `.prl` ↔ canonical LML declarations                                                                                                                                               |
+| `packages/primmel/src/lml/index.ts`              | public surface + canonical file `require` preprocessing                                                                                                                                                      |
+| `packages/primmel/profile/primmel-1.0.lml`       | the canonical LML profile model (all profile classes and enums)                                                                                                                                              |
+| `packages/primmel/profile/primmel-1.0.primmel`   | the Profile 1 `primmel::Profile` manifest instance (`name`, `version`, `namespace`, `uri`, `evaluator`, `constructs`)                                                                                        |
+| `packages/primmel/profile/capabilities.json`     | machine-readable capability manifest with file checksums                                                                                                                                                     |
+| `packages/primmel/scripts/profile-package.mts`   | generator + `--check` drift gate                                                                                                                                                                             |
 | `grammar/lml.parg`, `grammar/artifacts/lml.json` | canonical LML core grammar (copied verbatim from lutaml/lutaml) and its sealed artifact; the grammar leg judges canonical documents with it; `grammar/primmel.parg` remains the legacy compatibility grammar |
-| `packages/primmel/src/migrate.ts` | migration lens command implementation |
+| `packages/primmel/src/migrate.ts`                | migration lens command implementation                                                                                                                                                                        |
 
 ## How the kernel consumes canonical LML
 
@@ -50,16 +50,31 @@ canonical manifest's `dumpPackage()` re-emits canonical LML.
 
 ## Canonical form
 
-`formatLmlDocument` implements MN 115 clause 11:
+`formatLmlDocument` implements the RS 3001 / LutaML Profile 1 canonical form
+(the shared Selagraph/testsuite interchange bytes; see
+`packages/primmel/test/cross-language-lml.test.ts`):
 
-- `lml "1.0"` prologue; profile `require` declarations first, then document
-  requires; the reserved `primmel` namespace first, then the rest;
-- `models` blocks, LML core declarations, then profile instances in declaration
-  order; attributes within a profile instance follow the profile class's Annex A
-  attribute order (unknown attributes sorted by name);
+- `lml "1.0"` prologue; `require` declarations in authored order, then
+  namespace blocks (`uri` then `prefix`, bare scalars where the value is a
+  bare `[A-Za-z0-9_]+` word);
+- the `models Name [version "X"]` wrapper (with any namespaces inside it)
+  holding packages, classes, enums and mappings in the canonical member
+  order; core declarations normalize to the LutaML canonical forms (terse
+  `attribute name, Type`, block attributes with `type`/`cardinality`/`values`/
+  `default`/`pattern`/properties, `map "wire" field`, unquoted enum values);
+- instances in the `instances [Name] { Type "name" { … } }` collection
+  (a single authored top-level instance stays top-level); instance attributes
+  keep their authored order and one blank line separates members at every
+  level;
 - strings double-quoted with only `\"` and `\\` escapes; two-space indentation;
   one trailing newline; no comments (comments are lexical trivia in LML) and no
   legacy keyword.
+
+The `primmel::Profile` manifest follows the LutaML Profile 1 manifest contract:
+an instance of `primmel::Profile` with `name`, `version`, `namespace`
+(`primmel`), `uri` (`urn:primmel:vocab:`), optional `evaluator` identifier and
+the sorted `constructs` list; `validateProfileManifestInstance` accepts the
+shared RS 3010 manifest shape without `PRFL-012`.
 
 `primmel fmt` formats `.lml` files, canonical `package.primmel` manifests and
 legacy `.prl` files; for canonical files the fixpoint gate re-parses the
@@ -118,6 +133,9 @@ execution is refused with PRFL-009 unless a foreign evaluator is registered.
 
 ## Verification
 
+- `packages/primmel/test/cross-language-lml.test.ts` + `test/fixtures/cross-language/` —
+  exact-byte canonical round-trip of the shared `selagraph/testsuite`
+  interchange fixtures (selagraph/testsuite#18).
 - `packages/primmel/test/canonical-lml.test.ts` — parser/formatter fixed point,
   profile model/manifest validity and completeness, canonical load/dump, PRFL
   diagnostics, foreign preservation, structured expressions/quantities, the
@@ -140,7 +158,7 @@ execution is refused with PRFL-009 unless a foreign evaluator is registered.
   C195–C204 are implemented as profile validation diagnostics/APIs; they are not
   yet registered as full checker-family rules in the kernel rule catalog.
 - Legacy class attribute surface normalization: migrated legacy `name: type
-  [...]` attributes become canonical LML `attribute name, Type { ... }`
+[...]` attributes become canonical LML `attribute name, Type { ... }`
   declarations, so a legacy round-trip may report the attribute as the LUTAML
   surface (semantics preserved).
 - The migration lens preserves complex legacy facets it does not model
