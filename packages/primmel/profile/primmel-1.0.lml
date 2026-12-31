@@ -1,0 +1,1713 @@
+lml "1.0"
+
+namespace primmel {
+  uri "urn:primmel:vocab:"
+  prefix "primmel"
+}
+
+models Primmel {
+  enum AcceptanceRule {
+    value shared_risk
+    value guarded
+  }
+
+  enum AliasFamily {
+    value aliases
+    value colloquial
+    value abbreviations
+    value deprecated
+  }
+
+  enum ArgSourceKind {
+    value symbol
+    value table
+    value datum
+    value verdict
+    value attribute
+    value observable
+    value self
+    value process
+    value member
+    value calculation
+    value package
+  }
+
+  enum AspectFamily {
+    value characteristic
+    value behavior
+    value promise
+    value other
+  }
+
+  enum CalculationForm {
+    value math
+    value expression
+    value lookup
+    value profile
+  }
+
+  enum CheckKind {
+    value boolean
+    value comparison
+    value acceptance_criteria
+    value precondition
+    value invariant
+    value pass_fail
+    value run_validity
+  }
+
+  enum ComparisonOperator {
+    value eq
+    value ne
+    value lt
+    value lte
+    value gt
+    value gte
+  }
+
+  enum ConstructKind {
+    value native
+    value profile
+    value special
+  }
+
+  enum DimensionCardinality {
+    value one
+    value many
+    value optional
+  }
+
+  enum DiscrepancyResolution {
+    value follows_clause_x
+    value follows_clause_y
+    value unresolved
+  }
+
+  enum DiscrepancyStatus {
+    value open
+    value resolved
+    value accepted
+  }
+
+  enum EditionStatus {
+    value current
+    value preview
+    value superseded
+    value withdrawn
+  }
+
+  enum ExpressionDialect {
+    value ocl
+    value asciimath
+    value latex
+    value unicodemath
+    value mathml
+    value omml
+    value plurimath
+  }
+
+  enum ExprNodeKind {
+    value literal
+    value path
+    value call
+    value unary
+    value binary
+    value conditional
+    value navigation
+    value list
+    value map
+    value lambda
+    value opaque
+  }
+
+  enum LinkKind {
+    value reference
+    value external
+    value internal
+  }
+
+  enum LocatorScheme {
+    value local
+    value registry
+    value git
+  }
+
+  enum MathNotation {
+    value asciimath
+    value latex
+    value unicodemath
+    value mathml
+    value omml
+    value plurimath
+  }
+
+  enum Modality {
+    value shall
+    value should
+    value may
+    value must
+    value must_not
+    value shall_not
+  }
+
+  enum NoteType {
+    value note
+    value warning
+    value tip
+    value caution
+    value important
+  }
+
+  enum Origin {
+    value declared
+    value design-fixed
+    value observed
+    value computed
+  }
+
+  enum PackageKind {
+    value core
+    value module
+    value rec
+    value product_reference
+    value certification_program
+  }
+
+  enum PolicyRuleKind {
+    value allow
+    value deny
+    value oblige
+  }
+
+  enum RefRole {
+    value provenance
+    value citation
+    value relation
+  }
+
+  enum SeriesReduction {
+    value none
+    value max
+    value mean
+    value worst_case
+    value max_abs_over_window
+  }
+
+  enum StateMachineKind {
+    value lifecycle
+    value operational
+  }
+
+  enum StepKind {
+    value step
+    value task
+    value gateway
+    value start
+    value end
+    value timer
+    value signalcatch
+  }
+
+  enum SymbolType {
+    value number
+    value string
+    value boolean
+    value enum
+    value quantity
+    value symbol
+  }
+
+  class AcceptanceDecision {
+    attribute rule, AcceptanceRule
+    attribute guard_band, GuardBand
+    attribute criterion, String
+    attribute uncertainty, String
+    attribute statistics, String
+  }
+
+  class ActivityArchetype {
+    attribute label, String
+    attribute definition, String
+    attribute parent, String
+    attribute clause, String
+  }
+
+  class Allowlist {
+    attribute entries, String
+    attribute budgets, String
+  }
+
+  class ApplicationDeclaration {
+    attribute documents, Document
+    attribute refs, String
+  }
+
+  class Approval {
+    attribute label, String
+    attribute actor, String
+    attribute modality, String
+    attribute approve_by, String
+    attribute approval_record, String
+    attribute refs, String
+  }
+
+  class ArgBinding {
+    attribute name, String
+    attribute source, String
+    attribute kind, ArgSourceKind
+    attribute column, String
+  }
+
+  class ArtifactDefinition {
+    attribute label, String
+    attribute definition, String
+    attribute content_contract, ContentContract
+    attribute produced_when, String
+    attribute retention, String
+    attribute contract_from, String
+    attribute refs, String
+  }
+
+  class ArtifactInstance {
+    attribute of, String
+    attribute produced_at, String
+    attribute by, String
+    attribute content, Entry
+    attribute provenance, String
+  }
+
+  class Aspect {
+    attribute id, String
+    attribute family, String
+    attribute label, String
+    attribute target, String
+    attribute level, String
+    attribute conditions, Expression
+    attribute statement, String
+    attribute verified_by, String
+    attribute refs, String
+  }
+
+  class Attestation {
+    attribute subject, String
+    attribute promises, String
+    attribute basis, Basis
+    attribute authority, Authority
+    attribute statement, String
+    attribute limits, String
+    attribute claims, Claim
+  }
+
+  class AttributeDefinition {
+    attribute attribute, String
+    attribute category, String
+    attribute is_dimension, String
+    attribute enum, String
+    attribute irdi, String
+    attribute derived, Expression
+    attribute origin, String
+    attribute scope, String
+    attribute unit, String
+    attribute quantity_kind, String
+    attribute type, String
+    attribute render, String
+  }
+
+  class Authority {
+    attribute label, String
+    attribute uri, String
+    attribute role, String
+  }
+
+  class Basis {
+    attribute basis, String
+    attribute description, String
+  }
+
+  class Behavior {
+    attribute id, String
+    attribute kind, String
+    attribute stimulus, String
+    attribute response, String
+    attribute realized_by, String
+    attribute verified_by, String
+    attribute refs, String
+  }
+
+  class BudgetComponent {
+    attribute id, String
+    attribute type, String
+    attribute distribution, String
+    attribute half_width, String
+    attribute unit, String
+    attribute series, String
+    attribute refs, Ref
+    attribute definition, String
+  }
+
+  class Calculation {
+    attribute id, String
+    attribute name, String
+    attribute label, String
+    attribute inputs, CalculationInput
+    attribute output, CalculationOutput
+    attribute form, String
+    attribute math, MathBlock
+    attribute expression, Expression
+    attribute lookup, String
+    attribute profile, String
+    attribute params, Parameter
+    attribute refs, String
+  }
+
+  class CalculationContext {
+    attribute id, String
+    attribute label, String
+    attribute calculations, String
+    attribute parameters, String
+    attribute refs, String
+  }
+
+  class CalculationInput {
+    attribute name, String
+    attribute type, String
+    attribute unit, String
+    attribute quantity_kind, String
+    attribute range, Range
+    attribute default, String
+    attribute enum_values, String
+    attribute symbol, String
+    attribute description, String
+  }
+
+  class CalculationOutput {
+    attribute name, String
+    attribute type, String
+    attribute unit, String
+    attribute quantity_kind, String
+    attribute range, Range
+    attribute symbol, String
+    attribute description, String
+  }
+
+  class Canvas {
+    attribute id, String
+    attribute label, String
+    attribute refs, String
+  }
+
+  class Capability {
+    attribute id, String
+    attribute label, String
+    attribute description, String
+    attribute abstract, String
+    attribute extends, String
+    attribute requires, String
+    attribute has_parameters, String
+    attribute satisfies_requirements, String
+    attribute verified_by_tests, String
+  }
+
+  class Carrier {
+    attribute class, String
+    attribute identifier, String
+  }
+
+  class Cascade {
+    attribute target, String
+    attribute set, String
+    attribute where, String
+    attribute create, String
+    attribute via, String
+    attribute action, String
+  }
+
+  class CertificateTemplate {
+    attribute id, String
+    attribute identifier_format, String
+    attribute label_pattern, String
+    attribute sections, String
+    attribute characteristics, String
+    attribute refs, String
+  }
+
+  class Characteristic {
+    attribute id, String
+    attribute type, String
+    attribute label, String
+    attribute attribute, String
+    attribute obligation, String
+  }
+
+  class Check {
+    attribute id, String
+    attribute kind, String
+    attribute inputs, TypedInput
+    attribute expression, Expression
+    attribute operator, String
+    attribute threshold, Threshold
+    attribute on_violation, String
+    attribute description, String
+    attribute refs, String
+  }
+
+  class ChecklistEntry {
+    attribute id, String
+    attribute label, String
+    attribute required, String
+    attribute description, String
+    attribute element, String
+    attribute obligation, String
+  }
+
+  class Claim {
+    attribute id, String
+    attribute scope, String
+    attribute statement, String
+    attribute refs, Ref
+  }
+
+  class Comment {
+    attribute author, String
+    attribute message, String
+    attribute on, String
+    attribute reply_to, String
+    attribute resolved, String
+    attribute timestamp, String
+  }
+
+  class CommonTestCondition {
+    attribute title, String
+    attribute description, String
+    attribute refs, String
+  }
+
+  class CompetenceKind {
+    attribute id, String
+    attribute label, String
+    attribute description, String
+    attribute refs, String
+  }
+
+  class ConformanceClass {
+    attribute id, String
+    attribute title, String
+    attribute target, String
+    attribute subject, String
+    attribute applicability, String
+    attribute guidance, String
+    attribute refs, String
+  }
+
+  class ConformanceTest {
+    attribute id, String
+    attribute label, String
+    attribute type, String
+    attribute targets, String
+    attribute test_subject, String
+    attribute variables, Variable
+    attribute observables, String
+    attribute preconditions, Precondition
+    attribute design, String
+    attribute procedure, Step
+    attribute instances, String
+    attribute acceptance, AcceptanceDecision
+    attribute result_forms, String
+    attribute produces_artifacts, String
+    attribute report_rows, String
+    attribute reference_materials, String
+    attribute required_competence, String
+    attribute run, Run
+    attribute checks, Check
+    attribute refs, String
+  }
+
+  class ConnectorProfile {
+    attribute id, String
+    attribute protocol, String
+    attribute description, String
+    attribute refs, String
+  }
+
+  class Constraint {
+    attribute id, String
+    attribute label, String
+    attribute stereotype, String
+    attribute check, Check
+    attribute on_violation, String
+    attribute violation_meaning, String
+    attribute refs, String
+  }
+
+  class ConstructDescriptor {
+    attribute keyword, String
+    attribute name, String
+    attribute kind, ConstructKind
+    attribute since, String
+    attribute status, String
+    attribute replaced_by, String
+  }
+
+  class ContentContract {
+    attribute content_type, String
+    attribute media_type, String
+    attribute definition, String
+  }
+
+  class Correspondence {
+    attribute scheme, String
+    attribute concept, String
+    attribute projection, String
+    attribute steers, String
+  }
+
+  class CoverageFactor {
+    attribute k, String
+    attribute description, String
+  }
+
+  class DataClass {
+    attribute name, String
+    attribute registerable, String
+    attribute extends, String
+  }
+
+  class DataRegistry {
+    attribute id, String
+    attribute title, String
+    attribute data_class, String
+    attribute refs, String
+  }
+
+  class Dataspace {
+    attribute id, String
+    attribute label, String
+    attribute description, String
+    attribute participant_classes, String
+    attribute artifact_classes, String
+    attribute policies, String
+    attribute default_policy, String
+    attribute trust_anchors, String
+    attribute compatible_with, String
+    attribute refs, String
+  }
+
+  class Datum {
+    attribute id, String
+    attribute attribute, String
+    attribute type, String
+    attribute unit, String
+    attribute quantity_kind, String
+    attribute origin, String
+    attribute scope, String
+    attribute render, String
+    attribute refs, String
+    attribute modality, String
+  }
+
+  class DecisionRule {
+    attribute id, String
+    attribute label, String
+    attribute conditions, String
+    attribute outcome, String
+    attribute refs, String
+  }
+
+  class DeclarationGate {
+    attribute id, String
+    attribute label, String
+    attribute declarations, String
+    attribute statuses, String
+    attribute refs, String
+  }
+
+  class DeclarationKind {
+    attribute id, String
+    attribute label, String
+    attribute description, String
+    attribute refs, String
+  }
+
+  class Dimension {
+    attribute id, String
+    attribute label, String
+    attribute scope, String
+    attribute description, String
+    attribute cardinality, String
+    attribute label_separator, String
+    attribute values, DimensionValue
+    attribute values_of, String
+    attribute refs, String
+  }
+
+  class DimensionValue {
+    attribute id, String
+    attribute label, String
+    attribute description, String
+    attribute payload, String
+    attribute payload_class, String
+    attribute implies, String
+    attribute term_ref, String
+    attribute refs, String
+  }
+
+  class DiscrepancyRecord {
+    attribute id, String
+    attribute summary, String
+    attribute sources, String
+    attribute resolution, String
+    attribute rationale, String
+    attribute status, String
+  }
+
+  class Document {
+    attribute document, String
+    attribute clause, String
+    attribute fragment, String
+  }
+
+  class DocumentModule {
+    attribute id, String
+    attribute label, String
+    attribute namespace, String
+    attribute refs, String
+  }
+
+  class DocumentPrecedence {
+    attribute id, String
+    attribute governing, String
+    attribute governed, String
+    attribute rule, String
+    attribute refs, String
+  }
+
+  class Dual {
+    attribute id, String
+    attribute attribute, String
+    attribute designed, Quantity
+    attribute exhibited, Quantity
+  }
+
+  class Edition {
+    attribute id, String
+    attribute status, EditionStatus
+    attribute validity, ValidityWindow
+    attribute supersedes, String
+    attribute replaces, String
+    attribute superseded_by, String
+  }
+
+  class EndEvent {
+    attribute id, String
+    attribute label, String
+    attribute refs, String
+  }
+
+  class Entry {
+    attribute name, String
+    attribute value, String
+    attribute unit, String
+    attribute type, String
+  }
+
+  class EvaluationDimensions {
+    attribute id, String
+    attribute label, String
+    attribute dimensions, String
+    attribute refs, String
+  }
+
+  class EvaluationProfile {
+    attribute id, String
+    attribute label, String
+    attribute preset, String
+    attribute refs, String
+  }
+
+  class Evaluator {
+    attribute name, String
+    attribute role, String
+    attribute capabilities, String
+    attribute foreign, String
+    attribute uri, String
+  }
+
+  class ExclusiveGateway {
+    attribute id, String
+    attribute label, String
+  }
+
+  class Expression {
+    attribute dialect, ExpressionDialect
+    attribute source, String
+    attribute body, ExprNode
+    attribute span, String
+    attribute bindings, ArgBinding
+    attribute extensions, String
+  }
+
+  class ExprNode {
+    attribute kind, ExprNodeKind
+    attribute value, String
+    attribute literal_type, String
+    attribute name, String
+    attribute path, String
+    attribute operator, String
+    attribute left, String
+    attribute right, String
+    attribute condition, String
+    attribute then_branch, String
+    attribute else_branch, String
+    attribute callee, String
+    attribute arguments, String
+    attribute iterator, String
+    attribute parameter, String
+    attribute body, String
+    attribute source, String
+    attribute span, String
+  }
+
+  class Field {
+    attribute id, String
+    attribute type, String
+    attribute label, String
+    attribute bind, String
+    attribute unit, String
+    attribute quantity_kind, String
+    attribute symbol, String
+    attribute verdict, String
+    attribute targets, String
+    attribute dimension, String
+    attribute enum, String
+    attribute pattern, String
+    attribute required, String
+    attribute required_when, String
+    attribute default, String
+    attribute values, String
+    attribute evaluation, String
+    attribute measurement_method, String
+    attribute items, String
+    attribute min_items, String
+    attribute max_items, String
+    attribute min, String
+    attribute max, String
+    attribute subform_ref, String
+    attribute binding, String
+    attribute calculation, String
+    attribute description, String
+    attribute refs, String
+  }
+
+  class Figure {
+    attribute id, String
+    attribute src, String
+    attribute title, String
+  }
+
+  class FlowEdge {
+    attribute from, String
+    attribute to, String
+    attribute when, Expression
+    attribute description, String
+    attribute default, String
+  }
+
+  class Form {
+    attribute id, String
+    attribute label, String
+    attribute data_class, String
+    attribute conformance_process, String
+    attribute header, String
+    attribute section, String
+    attribute scope, String
+    attribute dimensions, String
+    attribute requirements, String
+    attribute references, String
+    attribute applicability, String
+    attribute instances, String
+    attribute constraints, String
+    attribute tables, String
+    attribute calculation_context, String
+    attribute report_rows, String
+    attribute run_inputs, String
+    attribute fields, Field
+    attribute checks, Check
+    attribute refs, String
+  }
+
+  class FormulaNote {
+    attribute id, String
+    attribute label, String
+    attribute formula, String
+    attribute refs, String
+  }
+
+  class FrameworkDocument {
+    attribute id, String
+    attribute title, String
+    attribute clauses, String
+    attribute refs, String
+  }
+
+  class Gate {
+    attribute entries, GateEntry
+  }
+
+  class GateEntry {
+    attribute condition, Expression
+    attribute target, String
+    attribute label, String
+    attribute description, String
+  }
+
+  class GovernanceOrgan {
+    attribute id, String
+    attribute label, String
+    attribute role, String
+    attribute refs, String
+  }
+
+  class GuardBand {
+    attribute kind, String
+    attribute value, String
+  }
+
+  class IdentitySlot {
+    attribute id, String
+    attribute label, String
+    attribute type, String
+    attribute surfaces, String
+    attribute definition, String
+    attribute optional, String
+    attribute refs, String
+  }
+
+  class InformativeAnnex {
+    attribute id, String
+    attribute label, String
+    attribute refs, String
+  }
+
+  class Instrument {
+    attribute id, String
+    attribute extends, String
+    attribute definition, String
+    attribute dimensions, String
+    attribute family_criteria, String
+    attribute family_defaults, String
+    attribute model_group, String
+    attribute refs, String
+  }
+
+  class Invariant {
+    attribute id, String
+    attribute statement, String
+    attribute severity, String
+    attribute applies_to, String
+    attribute enforcement, String
+  }
+
+  class LabSelectionCriterion {
+    attribute id, String
+    attribute label, String
+    attribute criterion, String
+    attribute refs, String
+  }
+
+  class Limit {
+    attribute id, String
+    attribute args, ArgBinding
+    attribute guard, Expression
+    attribute assertion, Expression
+    attribute modality, Modality
+    attribute relative_to, String
+    attribute notes, String
+    attribute quantity, QuantitySpec
+    attribute accepts, VerdictBinding
+    attribute acceptance, AcceptanceDecision
+    attribute discrepancy, String
+    attribute refs, String
+  }
+
+  class Link {
+    attribute id, String
+    attribute kind, String
+    attribute title, String
+    attribute description, String
+    attribute target, String
+    attribute url, String
+    attribute path, String
+    attribute namespace, String
+  }
+
+  class Locator {
+    attribute id, String
+    attribute scheme, String
+    attribute path, String
+    attribute registry, String
+    attribute repo, String
+    attribute ref, String
+    attribute auth, String
+  }
+
+  class MapEntry {
+    attribute source, String
+    attribute target, String
+    attribute description, String
+    attribute justification, String
+    attribute coverage, String
+  }
+
+  class MapProfile {
+    attribute id, String
+    attribute description, String
+    attribute mappings, MapEntry
+    attribute coverage, String
+    attribute refs, String
+  }
+
+  class MapSet {
+    attribute id, String
+    attribute mappings, String
+    attribute coverage, String
+  }
+
+  class MathBlock {
+    attribute notation, MathNotation
+    attribute formula, String
+    attribute formula_tree, ExprNode
+    attribute span, String
+  }
+
+  class Measurement {
+    attribute id, String
+    attribute label, String
+    attribute refs, String
+  }
+
+  class ModelMapping {
+    attribute context, String
+    attribute target, String
+    attribute map_set, String
+  }
+
+  class Monitor {
+    attribute id, String
+    attribute over, String
+    attribute triggers, String
+    attribute evaluate, String
+    attribute emit, String
+    attribute escalate, String
+    attribute refs, String
+  }
+
+  class Note {
+    attribute id, String
+    attribute type, String
+    attribute message, String
+    attribute references, String
+    attribute discrepancy, String
+  }
+
+  class Package {
+    attribute profile, String
+    attribute title, String
+    attribute shortname, String
+    attribute author, String
+    attribute version, String
+    attribute language, String
+    attribute kind, String
+    attribute editions, Edition
+    attribute baseUrn, String
+    attribute uses, Use
+    attribute provides, String
+    attribute requires, String
+    attribute waives, String
+    attribute manufacturer, String
+    attribute product, String
+    attribute maps_to, String
+    attribute scheme_type, String
+    attribute status, String
+    attribute supersedes, String
+    attribute replaces, String
+    attribute superseded_by, String
+    attribute validity, ValidityWindow
+    attribute license_key, String
+    attribute license_holder, String
+    attribute default_spelling, String
+    attribute spellings, String
+    attribute source, String
+    attribute refs, Ref
+    attribute namespace, String
+    attribute edition, String
+    attribute definition, String
+  }
+
+  class Parameter {
+    attribute name, String
+    attribute type, String
+    attribute description, String
+    attribute unit, String
+    attribute default, String
+    attribute range, Range
+    attribute enum_values, String
+    attribute bind, String
+  }
+
+  class PartAnnex {
+    attribute id, String
+    attribute label, String
+    attribute part, String
+    attribute refs, String
+  }
+
+  class ParticipantKind {
+    attribute id, String
+    attribute label, String
+    attribute description, String
+    attribute refs, String
+  }
+
+  class Passport {
+    attribute id, String
+    attribute upi, Upi
+    attribute carrier, Carrier
+    attribute public, String
+    attribute restricted, String
+    attribute authority, String
+  }
+
+  class Policy {
+    attribute id, String
+    attribute label, String
+    attribute description, String
+    attribute governs, String
+    attribute default_posture, String
+    attribute rules, PolicyRule
+    attribute refs, String
+  }
+
+  class PolicyRule {
+    attribute id, String
+    attribute kind, PolicyRuleKind
+    attribute action, String
+    attribute artifact, String
+    attribute constraints, Expression
+  }
+
+  class Precondition {
+    attribute id, String
+    attribute check, Expression
+    attribute description, String
+    attribute on_violation, String
+  }
+
+  class Predicate {
+    attribute id, String
+    attribute kind, String
+    attribute description, String
+    attribute subject_kinds, String
+    attribute target_kinds, String
+    attribute resolution, String
+    attribute inverse, String
+    attribute transitive, String
+    attribute symmetric, String
+  }
+
+  class Process {
+    attribute id, String
+    attribute label, String
+    attribute actor, String
+    attribute modality, String
+    attribute signature, Signature
+    attribute invariants, String
+    attribute gates, Gate
+    attribute executor, String
+    attribute registers, String
+    attribute state, String
+    attribute instances, String
+    attribute does, ProcessBody
+    attribute child_composition, String
+    attribute activity_kind, String
+    attribute segregation, String
+    attribute reference_data_registry, String
+    attribute output, String
+    attribute validate_provision, String
+    attribute subprocess, String
+    attribute links, String
+    attribute note, String
+    attribute table, String
+    attribute figure, String
+    attribute refs, String
+  }
+
+  class ProcessBody {
+    attribute steps, Step
+    attribute steps_list, Step
+  }
+
+  class Profile {
+    attribute name, String
+    attribute version, String
+    attribute namespace, String
+    attribute prefix, String
+    attribute uri, String
+    attribute lml, String
+    attribute evaluator, String
+    attribute constructs, String
+    attribute requires, String
+    attribute capabilities, String
+    attribute status, String
+    attribute definition, String
+  }
+
+  class ProfileCapability {
+    attribute id, String
+    attribute description, String
+    attribute required, String
+  }
+
+  class Promise {
+    attribute id, String
+    attribute target, String
+    attribute level, String
+    attribute conditions, Expression
+    attribute statement, String
+    attribute verified_by, String
+    attribute source, Ref
+    attribute definition, String
+  }
+
+  class PromiseSet {
+    attribute id, String
+    attribute promises, Promise
+    attribute refs, String
+  }
+
+  class Provision {
+    attribute id, String
+    attribute condition, String
+    attribute modality, String
+    attribute refs, String
+  }
+
+  class Quantity {
+    attribute value, String
+    attribute unit, String
+    attribute quantity_kind, String
+    attribute uncertainty, String
+    attribute tolerance, String
+    attribute origin, Origin
+    attribute span, String
+  }
+
+  class QuantityKind {
+    attribute id, String
+    attribute dimensions, String
+    attribute si_unit, String
+    attribute description, String
+  }
+
+  class QuantityRegister {
+    attribute id, String
+    attribute kinds, QuantityKind
+    attribute units, Unit
+  }
+
+  class QuantitySpec {
+    attribute quantity_kind, String
+    attribute unit, String
+    attribute range, Range
+    attribute default, String
+    attribute enum_values, String
+    attribute symbol, String
+  }
+
+  class Range {
+    attribute min, String
+    attribute max, String
+  }
+
+  class Ref {
+    attribute predicate, String
+    attribute target, String
+    attribute role, RefRole
+    attribute note, String
+    attribute span, String
+  }
+
+  class ReferenceMaterial {
+    attribute id, String
+    attribute identity_fields, String
+    attribute constraints, String
+    attribute evidence, String
+    attribute override, String
+    attribute kind, String
+    attribute type, String
+    attribute unit, String
+    attribute required, String
+    attribute on_violation, String
+    attribute rule, String
+  }
+
+  class RenderHint {
+    attribute notation, String
+    attribute glyph, String
+  }
+
+  class ReportSection {
+    attribute id, String
+    attribute label, String
+    attribute description, String
+    attribute required, String
+  }
+
+  class Requirement {
+    attribute id, String
+    attribute label, String
+    attribute definition, String
+    attribute binds_to, String
+    attribute subjects, String
+    attribute parameters, Parameter
+    attribute limits, Limit
+    attribute applicability, String
+    attribute channel, String
+    attribute obligation, String
+    attribute verification, Verification
+    attribute dependencies, String
+    attribute check, Check
+    attribute discrepancy, String
+    attribute refs, String
+  }
+
+  class RequirementClass {
+    attribute id, String
+    attribute label, String
+    attribute subject, String
+    attribute guidance, String
+    attribute parameters, Parameter
+    attribute limits, Limit
+    attribute requirements, String
+    attribute applicability, String
+    attribute refs, String
+  }
+
+  class Role {
+    attribute id, String
+    attribute label, String
+    attribute description, String
+    attribute refs, String
+  }
+
+  class Run {
+    attribute performed_by, String
+    attribute store, String
+    attribute trajectory, String
+    attribute inputs, String
+  }
+
+  class SampleSelectionRule {
+    attribute id, String
+    attribute label, String
+    attribute rule, String
+    attribute refs, String
+  }
+
+  class SchemeActivityKind {
+    attribute id, String
+    attribute label, String
+    attribute description, String
+    attribute refs, String
+  }
+
+  class SchemeDefinition {
+    attribute id, String
+    attribute label, String
+    attribute description, String
+    attribute refs, String
+  }
+
+  class SchemeLifecycle {
+    attribute id, String
+    attribute label, String
+    attribute stages, String
+    attribute refs, String
+  }
+
+  class SchemeType {
+    attribute id, String
+    attribute label, String
+    attribute refs, String
+  }
+
+  class Sentence {
+    attribute id, String
+    attribute text, String
+    attribute normative, String
+    attribute modality, String
+  }
+
+  class SequenceStep {
+    attribute id, String
+    attribute label, String
+    attribute description, String
+    attribute order, String
+  }
+
+  class SignalCatchEvent {
+    attribute id, String
+    attribute label, String
+    attribute refs, String
+  }
+
+  class Signature {
+    attribute inputs, String
+    attribute outputs, String
+  }
+
+  class SourceFragment {
+    attribute document, String
+    attribute clause, String
+    attribute fragment, String
+    attribute sentences, String
+  }
+
+  class SourceSpan {
+    attribute file, String
+    attribute line, String
+    attribute column, String
+    attribute length, String
+    attribute offset, String
+    attribute end_offset, String
+    attribute end_line, String
+    attribute end_column, String
+  }
+
+  class SpecimenGovernanceRule {
+    attribute id, String
+    attribute label, String
+    attribute rule, String
+    attribute refs, String
+  }
+
+  class Spell {
+    attribute code, String
+    attribute via, String
+    attribute value, String
+  }
+
+  class StartEvent {
+    attribute id, String
+    attribute label, String
+    attribute refs, String
+  }
+
+  class State {
+    attribute id, String
+    attribute label, String
+  }
+
+  class StateMachine {
+    attribute id, String
+    attribute kind, String
+    attribute initial, String
+    attribute states, State
+    attribute transitions, Transition
+    attribute refs, String
+  }
+
+  class Step {
+    attribute id, String
+    attribute kind, StepKind
+    attribute label, String
+    attribute role, String
+    attribute read, String
+    attribute write, String
+    attribute capture, String
+    attribute wait, String
+    attribute fires, String
+    attribute calls, String
+    attribute signature, String
+    attribute binding, String
+    attribute inputs, String
+    attribute outputs, String
+    attribute timer_type, String
+    attribute catch, String
+    attribute condition, String
+    attribute refs, String
+  }
+
+  class Subform {
+    attribute id, String
+    attribute parameters, Parameter
+    attribute type, String
+    attribute default, String
+    attribute mapping, String
+    attribute fields, Field
+    attribute refs, String
+  }
+
+  class Subject {
+    attribute id, String
+    attribute extends, String
+    attribute is, SubjectIs
+    attribute has, SubjectHas
+    attribute does, SubjectDoes
+    attribute definition, String
+    attribute refs, String
+  }
+
+  class SubjectDoes {
+    attribute behaviors, String
+    attribute process, String
+    attribute steps, String
+  }
+
+  class SubjectHas {
+    attribute attributes, Datum
+    attribute characteristics, String
+    attribute state, String
+    attribute promises, Promise
+  }
+
+  class SubjectIs {
+    attribute class, String
+    attribute extends, String
+    attribute aspects, String
+  }
+
+  class Symbol {
+    attribute id, String
+    attribute type, String
+    attribute label, String
+    attribute definition, String
+    attribute unit, String
+    attribute quantity_kind, String
+    attribute values, String
+    attribute series, String
+    attribute kind, String
+    attribute origin, String
+    attribute renders, RenderHint
+    attribute attribute, String
+    attribute calculation, String
+    attribute profile, String
+    attribute refs, String
+  }
+
+  class Table {
+    attribute id, String
+    attribute columns, TableColumn
+    attribute profiles, String
+    attribute rows, TableRow
+    attribute dimension, String
+    attribute overrides, String
+    attribute binding, String
+    attribute refs, String
+  }
+
+  class TableColumn {
+    attribute id, String
+    attribute label, String
+    attribute type, String
+    attribute unit, String
+    attribute quantity_kind, String
+    attribute required, String
+  }
+
+  class TableRow {
+    attribute id, String
+    attribute cells, String
+    attribute values, String
+  }
+
+  class Term {
+    attribute id, String
+    attribute label, String
+    attribute definition, String
+    attribute symbol, String
+    attribute part_of_speech, String
+    attribute aliases, TermAlias
+    attribute form_type, String
+    attribute language, String
+    attribute note, String
+    attribute scope_note, String
+    attribute section, String
+    attribute see_also, String
+    attribute vocab_ref, String
+    attribute vocab_term, String
+    attribute overlay, String
+    attribute refs, String
+  }
+
+  class TermAlias {
+    attribute family, AliasFamily
+    attribute spelling, String
+    attribute values, String
+  }
+
+  class TestPointSet {
+    attribute id, String
+    attribute anchor, String
+    attribute points, String
+    attribute min_points, String
+    attribute fraction, String
+    attribute offset, String
+    attribute repetitions_per_point, String
+    attribute rule, String
+    attribute cardinality, String
+    attribute refs, String
+  }
+
+  class TestReportChecklist {
+    attribute id, String
+    attribute entries, ChecklistEntry
+    attribute refs, String
+  }
+
+  class TestReportSkeleton {
+    attribute id, String
+    attribute sections, ReportSection
+    attribute refs, String
+  }
+
+  class TestSequence {
+    attribute id, String
+    attribute steps, SequenceStep
+    attribute sample_applicability, String
+    attribute refs, String
+  }
+
+  class Text {
+    attribute id, String
+    attribute spells, Spell
+    attribute refs, String
+  }
+
+  class Threshold {
+    attribute symbol, String
+    attribute value, Quantity
+  }
+
+  class TimerEvent {
+    attribute id, String
+    attribute label, String
+    attribute refs, String
+  }
+
+  class Transition {
+    attribute id, String
+    attribute from, String
+    attribute to, String
+    attribute action, String
+    attribute guard, Expression
+    attribute cascades, Cascade
+  }
+
+  class TrustRef {
+    attribute organization, String
+    attribute key, String
+  }
+
+  class TypedInput {
+    attribute name, String
+    attribute type, String
+    attribute unit, String
+    attribute quantity_kind, String
+    attribute range, Range
+    attribute default, String
+  }
+
+  class UncertaintyBudget {
+    attribute id, String
+    attribute target, String
+    attribute coverage, CoverageFactor
+    attribute components, BudgetComponent
+  }
+
+  class Unit {
+    attribute id, String
+    attribute symbol, String
+    attribute label, String
+    attribute kind, String
+    attribute factor, String
+    attribute offset, String
+    attribute spelling_variants, String
+    attribute unitsdb, String
+  }
+
+  class Upi {
+    attribute level, String
+    attribute id, String
+    attribute authority, String
+  }
+
+  class Use {
+    attribute id, String
+    attribute edition, String
+  }
+
+  class ValidityWindow {
+    attribute from, String
+    attribute to, String
+  }
+
+  class Variable {
+    attribute id, String
+    attribute type, String
+    attribute unit, String
+    attribute quantity_kind, String
+    attribute source, String
+    attribute derivation, Expression
+    attribute description, String
+  }
+
+  class Verdict {
+    attribute id, String
+    attribute symbol, String
+    attribute behavior, String
+    attribute quantity, QuantitySpec
+    attribute derive, Expression
+    attribute inputs, String
+    attribute series_reduction, String
+    attribute acceptance, AcceptanceDecision
+    attribute refs, String
+  }
+
+  class VerdictBinding {
+    attribute verdict, String
+    attribute op, String
+    attribute limit, String
+    attribute discrepancy, String
+  }
+
+  class Verification {
+    attribute method, String
+    attribute description, String
+  }
+
+  class VerificationPathway {
+    attribute id, String
+    attribute label, String
+    attribute pathway, String
+    attribute refs, String
+  }
+
+  class ViewProfile {
+    attribute against, String
+    attribute roles, String
+    attribute visible, String
+    attribute description, String
+  }
+
+  class Workspace {
+    attribute id, String
+    attribute records, String
+  }
+
+  class WorkspaceRecord {
+    attribute id, String
+    attribute registry, String
+    attribute values, String
+    attribute provenance, String
+  }
+}

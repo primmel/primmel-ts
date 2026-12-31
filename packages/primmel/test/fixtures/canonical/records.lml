@@ -1,0 +1,163 @@
+lml "1.0"
+
+require "primmel/1.0"
+
+namespace primmel {
+  uri "urn:primmel:vocab:"
+  prefix "primmel"
+}
+
+namespace acme_records {
+  uri "urn:primmel:package:acme-records:"
+  prefix "acme-records"
+}
+
+models AcmeRecords {
+  class ReferenceLoadModel {
+    attribute reference_load, Float {
+      definition "The reference mass the comparison applies."
+    }
+  }
+
+  class IndicationRecord {
+    attribute meter_id, String {
+      definition "The meter under test"
+    }
+    attribute error, String {
+      definition "The indicated error"
+    }
+  }
+}
+
+instance "ReferenceLoadModel.reference_load" primmel::Datum {
+  type = "number"
+  unit = "kg"
+  origin = "declared"
+  label = "Reference load"
+}
+
+instance "IndicationRecord" primmel::DataClass {
+  registerable = true
+}
+
+instance "IndicationRecord.meter_id" primmel::Datum {
+  modality = "SHALL"
+}
+
+instance "IndicationRecord.error" primmel::Datum {
+  modality = "SHALL"
+}
+
+instance "indication-runs" primmel::DataRegistry {
+  title = "The indication runs"
+  data_class = "IndicationRecord"
+}
+
+instance "indication-record" primmel::Form {
+  label = "The indication record"
+  conformance_process = "/conf/indication-check"
+  fields = [
+    instance primmel::Field {
+      id = "meter_id"
+      type = "string"
+      required = true
+      definition = "The meter under test"
+    }
+    instance primmel::Field {
+      id = "reference_mass"
+      type = "number"
+      bind = "model.attributes.reference_load"
+      unit = "kg"
+      measurement_method = "direct"
+    }
+    instance primmel::Field {
+      id = "indicated_mass"
+      type = "number"
+      unit = "kg"
+      measurement_method = "direct"
+    }
+    instance primmel::Field { id = "error" type = "number" unit = "kg" measurement_method = "derived" }
+    instance primmel::Field {
+      id = "within_tolerance"
+      type = "boolean"
+      targets = [ "/req/metrology/indication" ]
+      required = true
+      measurement_method = "evaluated"
+    }
+  ]
+}
+
+instance "form:indication-record:pass_fail" primmel::Check {
+  expression = instance primmel::Expression { dialect = "ocl" source = "within_tolerance" }
+  refs = [
+    instance primmel::Ref {
+      predicate = "derives-from"
+      target = "form:indication-record"
+      role = "provenance"
+    }
+  ]
+  definition {
+    The indicated error stays within the class tolerance.
+  }
+}
+
+instance "e" primmel::Symbol {
+  type = "number"
+  unit = "kg"
+  quantity_kind = "mass"
+  kind = "observable"
+  origin = "observed"
+}
+
+instance "/req/metrology/indication" primmel::Requirement {
+  label = "The indication tolerance"
+  limits = [
+    instance primmel::Limit {
+      args = [
+        instance primmel::ArgBinding { name = "e" source = "observable:e" kind = "observable" }
+        instance primmel::ArgBinding { name = "mu" source = "attribute:reference_load" kind = "attribute" }
+      ]
+      assertion = instance primmel::Expression { dialect = "ocl" source = "e <= mu / 1000" }
+    }
+  ]
+  verification = instance primmel::Verification { method = "testing" }
+}
+
+instance "/conf/indication-check" primmel::ConformanceTest {
+  label = "The indication check"
+  type = "Testing"
+  targets = [ "/req/metrology/indication" ]
+  variables = [
+    instance primmel::Variable {
+      id = "applied_load"
+      type = "number"
+      unit = "kg"
+      source = "declared"
+      definition = "The load point the laboratory applies for this check"
+    }
+    instance primmel::Variable {
+      id = "e"
+      type = "number"
+      unit = "kg"
+      source = "measured"
+      definition = "The indicated error"
+    }
+  ]
+  result_forms = [ "indication-record" ]
+  run = instance primmel::Run {
+    performed_by = "laboratory"
+    store = "indication-runs"
+    inputs = [ "applied_load" ]
+  }
+}
+
+instance "conformance_test:/conf/indication-check:acceptance_criteria" primmel::Check {
+  expression = instance primmel::Expression { dialect = "ocl" source = "e > 0 -> false else true" }
+  refs = [
+    instance primmel::Ref {
+      predicate = "derives-from"
+      target = "conformance_test:/conf/indication-check"
+      role = "provenance"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+lml "1.0"
+
+require "primmel/1.0"
+
+namespace primmel {
+  uri "urn:primmel:vocab:"
+  prefix "primmel"
+}
+
+namespace acme_base {
+  uri "urn:primmel:package:acme-base:"
+  prefix "acme-base"
+}
+
+instance "acme-base" primmel::Package {
+  profile = "primmel/1.0"
+  title = "Acme base — the fictional v3 demonstration (the used package)"
+  version = "2026.1"
+  language = "1.0"
+  provides = [ "acme-base", "tolerance-register" ]
+}

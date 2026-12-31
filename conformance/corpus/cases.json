@@ -3420,6 +3420,83 @@
         "errorMatch": "Unknown origin \"measured\" (valid: declared, design-fixed, observed, computed)"
       },
       "summary": "A retired free-form origin token is rejected with the axis named."
+    },
+    {
+      "id": "can-01-pos-canonical-document",
+      "clause": "CAN-01",
+      "polarity": "positive",
+      "kind": "parse",
+      "path": "canonical/base.lml",
+      "expect": {
+        "parse": "ok"
+      },
+      "summary": "A canonical LML profile document with the primmel/1.0 prologue and a primmel::Symbol instance parses."
+    },
+    {
+      "id": "can-01-pos-canonical-roundtrip",
+      "clause": "CAN-01",
+      "polarity": "positive",
+      "kind": "roundtrip",
+      "path": "canonical/thermal.lml",
+      "expect": {
+        "roundtrip": "ok",
+        "outputEqualsInput": true
+      },
+      "summary": "A canonical LML profile document (requirements, limits, verdict, uncertainty budget) round-trips to itself."
+    },
+    {
+      "id": "can-01-pos-foreign-profile-preserved",
+      "clause": "CAN-01",
+      "polarity": "positive",
+      "kind": "roundtrip",
+      "path": "canonical/foreign-mixed.lml",
+      "expect": {
+        "roundtrip": "ok",
+        "outputEqualsInput": true
+      },
+      "summary": "Foreign selm profile instances and namespace survive load -> dump -> canonical form losslessly."
+    },
+    {
+      "id": "can-01-neg-malformed-canonical",
+      "clause": "CAN-01",
+      "polarity": "negative",
+      "kind": "parse",
+      "path": "canonical/malformed.lml",
+      "expect": {
+        "parse": "error",
+        "errorMatch": "unterminated"
+      },
+      "summary": "A malformed canonical LML document is rejected with a parse diagnostic."
+    },
+    {
+      "id": "can-01-neg-reserved-namespace",
+      "clause": "CAN-01",
+      "polarity": "negative",
+      "kind": "parse",
+      "path": "canonical/negative-reserved-namespace.lml",
+      "options": {
+        "strict": true
+      },
+      "expect": {
+        "parse": "error",
+        "errorMatch": "PRFL-002"
+      },
+      "summary": "A conflicting reserved primmel namespace declaration is rejected (PRFL-002)."
+    },
+    {
+      "id": "can-01-neg-legacy-keyword",
+      "clause": "CAN-01",
+      "polarity": "negative",
+      "kind": "parse",
+      "path": "canonical/negative-legacy-keyword.lml",
+      "options": {
+        "strict": true
+      },
+      "expect": {
+        "parse": "error",
+        "errorMatch": "PRFL-004"
+      },
+      "summary": "A legacy top-level keyword in a canonical document is rejected (PRFL-004)."
     }
   ]
 }

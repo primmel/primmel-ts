@@ -9,6 +9,7 @@
 //   primmel export impact <package-dir> [--out <file>]
 //   primmel export cddal <package-dir> [--out <file>]
 //   primmel fmt [--check] <package-dir>
+//   primmel migrate [--write] [--json] <package-dir|file>
 //   primmel closure <package-dir> [--with <pkg-id>=<dir>]…
 //
 // (The `check` token is optional for back-compatibility: `primmel
@@ -104,6 +105,7 @@ import { readFileSync, existsSync, readdirSync, statSync, writeFileSync } from '
 import { join, resolve } from 'node:path';
 import { checkPackage } from '../src/check.ts';
 import { fmtPackage, type FmtResult } from '../src/fmt.ts';
+import { migrateFile, migratePackage, type MigrationResult } from '../src/migrate.ts';
 import { CHECK_RULES, FAMILY_INVARIANTS, formatRules } from '../src/check-rules.ts';
 import { MANIFEST_FACETS } from '../src/ser-des/config/manifestSchema.ts';
 import { explainRule } from '../src/check-explain.ts';
@@ -541,6 +543,52 @@ function exportCli(args: string[]): void {
   process.exit(0);
 }
 
+function migrateCli(argv: string[]): void {
+  const write = argv.includes('--write');
+  const json = argv.includes('--json');
+  const path = argv.filter(a => !a.startsWith('--'))[0];
+  if (!path || !existsSync(path)) {
+    console.error(`cannot read package at ${path || '(none)'}: no such directory or file`);
+    process.exit(2);
+  }
+  let result: MigrationResult;
+  try {
+    result = statSync(path).isDirectory()
+      ? migratePackage(path, { write })
+      : (() => {
+          const r = migrateFile(path, { write });
+          return {
+            dir: path,
+            files: [r],
+            written: r.status === 'migrated' && write ? 1 : 0,
+            constructs: r.report?.constructs ?? {},
+            carriers: r.report?.carriers ?? {},
+            migrated: r.constructs,
+            unmapped: r.report?.unmapped ?? [],
+          } as MigrationResult;
+        })();
+  } catch (e) {
+    console.error(`cannot migrate ${path}: ${(e as Error).message}`);
+    process.exit(2);
+  }
+  if (json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    for (const f of result.files) {
+      const out = f.output.startsWith(result.dir + '/')
+        ? f.output.slice(result.dir.length + 1)
+        : f.output;
+      console.log(
+        `  ${f.file.startsWith(result.dir + '/') ? f.file.slice(result.dir.length + 1) : f.file}: ${f.status}${f.status === 'migrated' ? (write ? ` -> ${out}` : ` (would write ${out}; pass --write)`) : ''}`,
+      );
+    }
+    console.log(
+      `migrate: ${result.files.length} files, ${result.migrated} constructs migrated, ${result.written} written, ${result.unmapped.length} unmapped`,
+    );
+  }
+  process.exit(result.unmapped.length > 0 ? 1 : 0);
+}
+
 function fmtCli(argv: string[]): void {
   const check = argv.includes('--check');
   const rest = argv.filter(a => a !== '--check');
@@ -756,6 +804,8 @@ if (args[0] === 'diff') {
   void packCli(args.slice(1));
 } else if (args[0] === 'fmt') {
   fmtCli(args.slice(1));
+} else if (args[0] === 'migrate') {
+  migrateCli(args.slice(1));
 } else {
   checkCli(args); // back-compat: `primmel [flags] <dir>`
 }

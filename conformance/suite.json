@@ -21,7 +21,8 @@
     "framework": "The v3.3 certification-framework set (MN 114 v3.3): the participant-kind and governance-organ registers, the declaration constructs, the scheme architecture, the framework documents, the decision rules, the framework reference resolution (C120), the abstract-process facets, the ISO/IEC 17067 scheme-type register, the document-module constructs, and the batch-2 reference resolutions (C121\u2013C123) with the segregation kind-conditional XOR (C59).",
     "cod": "The v3.3 codec-exclusion closures (smart TODO.roadmap/40 batch 4): the pair_list attribute block, the calculation variant, the formula_note register, the common-test-conditions register, the part-annex register (C124\u2013C127); the demo_world/storyline demo seeds were retired from the language (the C128/C129 subject clauses retired with them in suite 3.10.0).",
     "evl": "The v3.3 evaluation/execution set (smart TODO.roadmap/40 batch 3): the identity_slot and aspect registers, the promise certificate projection and the promise_set register, the application_declaration, the calculation_context, the evaluation_dimensions and evaluation_profile registers, the certificate_template, the verification_pathway, the selection rules (lab_selection_criterion, sample_selection_rule, specimen_governance_rule), and the test_report_skeleton / test_report_checklist registers (C130\u2013C141).",
-    "wf": "The v3.3 workflow-fidelity set (smart TODO.roadmap/40 batch 5): the workflow-process facets (phase, the gate facet \u2014 TODO.lang-spec/07 \u2014 with its anonymous entry-condition entries and machine_service entry, the clause-URN source), the exclusive_gateway edge cascade with the default-edge discipline (C142), and the approval provenance and reference resolution (C143)."
+    "wf": "The v3.3 workflow-fidelity set (smart TODO.roadmap/40 batch 5): the workflow-process facets (phase, the gate facet \u2014 TODO.lang-spec/07 \u2014 with its anonymous entry-condition entries and machine_service entry, the clause-URN source), the exclusive_gateway edge cascade with the default-edge discipline (C142), and the approval provenance and reference resolution (C143).",
+    "canonical": "The canonical LML profile interchange (MN 115): the primmel/1.0 prologue, profile instances, canonical-form fixed point, PRFL diagnostics and foreign-profile preservation."
   },
   "layout": {
     "clauses.json": "the clause map: one conformance rule per clause, with its area and check-rule identifiers",
@@ -44,6 +45,9 @@
     "runner/cddal-roundtrip.rb": "the reference-implementation bridge the CDDAL leg spawns",
     "packages/checker2/": "the second checker implementation: the rules re-implemented over the PG grammar shape tree, sharing no code with the kernel",
     "checker2-rules.json": "the second checker's rule register (only grows): the rules checker2 implements; the leg errors on drift in either direction",
-    "runner/checker2-leg.mts": "the second-checker leg: every corpus case within the implemented rule set runs under BOTH implementations"
+    "runner/checker2-leg.mts": "the second-checker leg: every corpus case within the implemented rule set runs under BOTH implementations",
+    "grammar/lml.parg": "the canonical LML 1.0 core grammar (lutaml/lutaml lml.parg), copied verbatim as the canonical interchange layer",
+    "grammar/artifacts/lml.json": "the checksummed compiled canonical LML grammar artifact (the grammar leg judges canonical documents with it)",
+    "corpus/canonical/": "canonical LML profile fixtures: profile documents, mixed foreign-profile documents, and negative PRFL diagnostics"
   }
 }

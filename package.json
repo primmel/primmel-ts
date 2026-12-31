@@ -25,9 +25,10 @@
     "build": "yarn workspace @primmel/primmel run build",
     "prepare": "yarn run compile",
     "pretest": "yarn run compile",
-    "posttest": "yarn run lint"
+    "posttest": "yarn run lint",
+    "profile:check": "yarn workspace @primmel/primmel run profile-package:check"
   },
-  "description": "Primmel monorepo — TypeScript tools for the Primmel modelling language (formerly MMEL)",
+  "description": "Primmel monorepo \u2014 TypeScript tools for the Primmel modelling language (formerly MMEL)",
   "repository": "https://github.com/primmel/primmel-ts",
   "homepage": "https://github.com/primmel/primmel-ts",
   "bugs": {

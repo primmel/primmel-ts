@@ -1,0 +1,14 @@
+// Negative: a legacy top-level keyword inside a manifestly canonical
+// document (PRFL-004).
+lml "1.0"
+
+require "primmel/1.0"
+
+namespace primmel {
+  uri "urn:primmel:vocab:"
+  prefix "primmel"
+}
+
+requirement /req/legacy {
+  name "Legacy keyword in canonical document"
+}

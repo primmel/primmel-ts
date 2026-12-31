@@ -11,9 +11,15 @@
 // structure is the author's.
 // ─────────────────────────────────────────────────────────────────────
 
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { load, loadFile, dump } from './ser-des/index';
+import {
+  formatLmlDocument,
+  isCanonicalLmlSource,
+  parseLml,
+  validateLmlDocument,
+} from './lml/index';
 
 export interface FmtFileResult {
   file: string;
@@ -33,17 +39,68 @@ function walkPrl(dir: string, out: string[] = []): string[] {
     const p = join(dir, e);
     if (statSync(p).isDirectory()) {
       walkPrl(p, out);
-    } else if (e.endsWith('.prl') && e !== ALLOWLIST) {
+    } else if (
+      (e.endsWith('.prl') || e.endsWith('.lml')) &&
+      e !== ALLOWLIST &&
+      e !== '.primmel-allowlist.lml'
+    ) {
       out.push(p);
     }
   }
   return out;
 }
 
+function formatCanonicalFile(file: string, src: string): {
+  status: FmtFileResult['status'];
+  text?: string;
+} {
+  try {
+    const doc = parseLml(src, { file });
+    const diagnostics = validateLmlDocument(doc);
+    if (diagnostics.some(d => d.severity === 'error')) {
+      return { status: 'unstable' };
+    }
+    const canonical = formatLmlDocument(doc);
+    // the canonical fixed point: re-parsing and re-formatting is stable
+    const again = formatLmlDocument(parseLml(canonical, { file }));
+    if (again !== canonical) {
+      return { status: 'unstable' };
+    }
+    return { status: canonical === src ? 'unchanged' : 'formatted', text: canonical };
+  } catch {
+    return { status: 'unstable' };
+  }
+}
+
 export function fmtPackage(dir: string, check = false): FmtResult {
   const result: FmtResult = { dir, files: [], written: 0 };
+  // canonical manifest: package.primmel may itself be a canonical LML
+  // primmel::Package document
+  const manifestPath = join(dir, 'package.primmel');
+  if (existsSync(manifestPath)) {
+    const mtext = readFileSync(manifestPath, 'utf8');
+    if (isCanonicalLmlSource(mtext)) {
+      const r = formatCanonicalFile(manifestPath, mtext);
+      if (r.status !== 'unstable' && r.text !== undefined && r.status !== 'unchanged') {
+        if (!check) {
+          writeFileSync(manifestPath, r.text);
+          result.written += 1;
+        }
+      }
+      result.files.push({ file: manifestPath, status: r.status });
+    }
+  }
   for (const file of walkPrl(dir)) {
     const src = readFileSync(file, 'utf8');
+    if (file.endsWith('.lml') || isCanonicalLmlSource(src)) {
+      const r = formatCanonicalFile(file, src);
+      if (r.status === 'formatted' && r.text !== undefined && !check) {
+        writeFileSync(file, r.text);
+        result.written += 1;
+      }
+      result.files.push({ file, status: r.status });
+      continue;
+    }
     if (/^\s*include\s+"/m.test(src)) {
       result.files.push({ file, status: 'skipped-includes' });
       continue;

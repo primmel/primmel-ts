@@ -32,6 +32,8 @@ jobs:
         run: yarn lint
       - name: Test
         run: yarn test
+      - name: Profile package drift check (primmel/1.0 model + manifest)
+        run: yarn profile:check
       - name: Check out the specification (the registry-parity counterpart)
         uses: actions/checkout@v7
         with:

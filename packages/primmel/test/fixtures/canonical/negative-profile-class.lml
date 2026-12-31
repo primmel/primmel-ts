@@ -1,0 +1,20 @@
+// Negative: a profile instance names a class not declared by the
+// primmel/1.0 profile model (PRFL-005), plus an undeclared attribute
+// (PRFL-006).
+lml "1.0"
+
+require "primmel/1.0"
+
+namespace primmel {
+  uri "urn:primmel:vocab:"
+  prefix "primmel"
+}
+
+instance "x" primmel::NoSuchConstruct {
+  type = "number"
+}
+
+instance "y" primmel::Symbol {
+  not_declared_here = "value"
+  type = "number"
+}

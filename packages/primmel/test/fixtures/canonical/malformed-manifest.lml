@@ -1,0 +1,14 @@
+// Malformed manifest: missing required attributes (PRFL-012).
+lml "1.0"
+
+require "primmel/1.0"
+
+namespace primmel {
+  uri "urn:primmel:vocab:"
+  prefix "primmel"
+}
+
+instance "primmel/1.0" primmel::Profile {
+  name = "primmel"
+  status = "draft"
+}

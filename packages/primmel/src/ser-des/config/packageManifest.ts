@@ -69,6 +69,8 @@ import type {
   PackageSource,
 } from '../../types/Package';
 import type { Parser } from '../types';
+import { canonicalManifestDocs } from '../../lml/state';
+import { formatLmlDocument, legacySourceToLml } from '../../lml/index';
 
 function readList(block: string, facet?: string): string[] {
   // CRITIQUE-2 #2 (TODO.lang-gaps/21): the manifest's list facets take
@@ -315,7 +317,21 @@ export const parsePackage: Parser = function (data) {
   };
 };
 
-export function dumpPackage(m: PackageManifest): string {
+export function dumpPackage(m: PackageManifest, options: { format?: 'lml' | 'legacy' } = {}): string {
+  if (options.format === 'lml') {
+    const doc = canonicalManifestDocs.get(m);
+    return doc ? formatLmlDocument(doc) : legacySourceToLml(dumpPackageLegacy(m));
+  }
+  if (options.format !== 'legacy') {
+    const doc = canonicalManifestDocs.get(m);
+    if (doc) {
+      return formatLmlDocument(doc);
+    }
+  }
+  return dumpPackageLegacy(m);
+}
+
+function dumpPackageLegacy(m: PackageManifest): string {
   let out = 'package {\n';
   if (m.id) {
     out += '  id ' + m.id + '\n';

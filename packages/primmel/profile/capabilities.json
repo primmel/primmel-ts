@@ -1,0 +1,67 @@
+{
+  "name": "primmel",
+  "version": "1.0",
+  "id": "primmel/1.0",
+  "namespace": "urn:primmel:vocab:",
+  "prefix": "primmel",
+  "lml": "1.0",
+  "uri": "https://primmel.org/profiles/primmel/1.0/profile.lml",
+  "evaluator": {
+    "name": "primmel-ts",
+    "role": "semantic-evaluator",
+    "capabilities": [
+      "expression.evaluate",
+      "quantity.normalize",
+      "check.evaluate",
+      "verdict.recompute",
+      "evidence.record",
+      "twin.runtime",
+      "sst.runtime"
+    ],
+    "foreign": "delegate-or-refuse"
+  },
+  "capabilities": [
+    {
+      "id": "expressions.structured",
+      "description": "Expressions are structured primmel::Expression data.",
+      "required": true
+    },
+    {
+      "id": "quantities.structured",
+      "description": "Quantities and units are structured profile data.",
+      "required": true
+    },
+    {
+      "id": "foreign.preserve",
+      "description": "Foreign profiles are preserved losslessly.",
+      "required": true
+    },
+    {
+      "id": "canonical.form",
+      "description": "Canonical LML form is deterministic and a fixed point.",
+      "required": true
+    },
+    {
+      "id": "profile.manifest",
+      "description": "The profile manifest is a canonical primmel::Profile instance.",
+      "required": true
+    },
+    {
+      "id": "migration.legacy",
+      "description": "Legacy .prl documents are readable during the migration window.",
+      "required": false
+    }
+  ],
+  "requires": [
+    "primmel/1.0"
+  ],
+  "classes": 168,
+  "enums": 27,
+  "constructs": 106,
+  "files": {
+    "model": "primmel-1.0.lml",
+    "manifest": "primmel-1.0.primmel",
+    "model_sha256": "7e9c060166fe4863bc0d68843ecad6baebce76e7ef7a730567ff0ba732f4df17",
+    "manifest_sha256": "aeb918b0d4633f9eca7e04c2548442b55372632c34d1067dfa211a5553e2ea1e"
+  }
+}

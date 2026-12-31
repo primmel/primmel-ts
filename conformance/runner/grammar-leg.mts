@@ -102,8 +102,12 @@ if (!existsSync(runtimePath)) {
   die(`no runtime at ${runtimePath} — run "yarn build" (or tsc) in the parsanol-ts checkout`);
 }
 const artifactPath = join(REPO_ROOT, 'grammar', 'artifacts', 'primmel.json');
+const lmlArtifactPath = join(REPO_ROOT, 'grammar', 'artifacts', 'lml.json');
 if (!existsSync(artifactPath)) {
   die(`no grammar artifact at ${artifactPath} — compile grammar/primmel.parg with parsanol`);
+}
+if (!existsSync(lmlArtifactPath)) {
+  die(`no canonical LML grammar artifact at ${lmlArtifactPath} — compile grammar/lml.parg with parsanol`);
 }
 
 const { PargRuntime } = (await import(runtimePath)) as {
@@ -111,11 +115,22 @@ const { PargRuntime } = (await import(runtimePath)) as {
 };
 
 // Construction throws when the artifact's checksum does not verify.
+// The legacy compatibility grammar and the canonical LML core grammar
+// (lutaml/lutaml's lml.parg, copied verbatim as grammar/lml.parg) are
+// both compiled artifacts; a canonical document (the `lml "1.0"` prologue)
+// is judged by the canonical LML core grammar, a legacy document by the
+// compatibility grammar.
 const grammar = PargRuntime.fromFile(artifactPath);
+const lmlGrammar = PargRuntime.fromFile(lmlArtifactPath);
 
-const selfTestFailures = grammar.runTests();
-if (selfTestFailures.length > 0) {
-  die(`the grammar's inline accept/reject tests fail: ${JSON.stringify(selfTestFailures)}`);
+for (const [label, g] of [
+  ['primmel.parg', grammar],
+  ['lml.parg', lmlGrammar],
+] as const) {
+  const selfTestFailures = g.runTests();
+  if (selfTestFailures.length > 0) {
+    die(`the grammar's inline accept/reject tests fail (${label}): ${JSON.stringify(selfTestFailures)}`);
+  }
 }
 
 const manifest = JSON.parse(readFileSync(join(SUITE_DIR, 'corpus', 'cases.json'), 'utf8')) as {
@@ -147,7 +162,12 @@ for (const c of cases) {
   let accepted: boolean;
   let detail = '';
   try {
-    grammar.parseShape(source);
+    const stripped = source.replace(
+      /^\s*(?:\/\/[^\n]*|\/\*[\s\S]*?\*\/)\s*/gm,
+      '',
+    );
+    const canonical = /^lml\s+["']/.test(stripped) || /^namespace\s+primmel\b/.test(stripped);
+    (canonical ? lmlGrammar : grammar).parseShape(source);
     accepted = true;
   } catch (e) {
     accepted = false;

@@ -1,0 +1,13 @@
+// Negative: an unresolvable profile version (PRFL-003).
+lml "1.0"
+
+require "primmel/9.9"
+
+namespace primmel {
+  uri "urn:primmel:vocab:"
+  prefix "primmel"
+}
+
+instance "x" primmel::Symbol {
+  type = "number"
+}

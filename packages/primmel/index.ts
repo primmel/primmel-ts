@@ -5,6 +5,8 @@ export {
   loadWithIssues,
   loadFileWithIssues,
   dump,
+  dumpCanonical,
+  canonicalDocumentFor,
   validate,
   parseDeclarations,
   type SourceDeclaration,
@@ -349,3 +351,32 @@ export {
   PRIMITIVE_TYPES,
   type TypeExpr,
 } from './src/type-expr';
+
+export {
+  parseLml,
+  formatLmlDocument,
+  validateLmlDocument,
+  isCanonicalLmlSource,
+  legacySourceToLml,
+  legacySourceToLmlDocument,
+  lmlDocumentToLegacy,
+  refuseForeignExecution,
+  registerForeignProfile,
+  hasForeignProfiles,
+  PRIMMEL_PROFILE_ID,
+  PRIMMEL_NAMESPACE_URI,
+  PRIMMEL_NAMESPACE_PREFIX,
+  type LmlDocument,
+  type LmlInstance,
+  type LmlDiagnostic,
+  type LmlValue,
+  type MigrationReport,
+} from './src/lml/index';
+export {
+  migratePackage,
+  migrateFile,
+  migrateSource,
+  canonicalPathFor,
+  type MigrationResult,
+  type MigrationFileResult,
+} from './src/migrate';

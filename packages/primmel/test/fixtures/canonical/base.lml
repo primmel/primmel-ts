@@ -1,0 +1,23 @@
+lml "1.0"
+
+require "primmel/1.0"
+
+namespace primmel {
+  uri "urn:primmel:vocab:"
+  prefix "primmel"
+}
+
+namespace acme_base {
+  uri "urn:primmel:package:acme-base:"
+  prefix "acme-base"
+}
+
+instance "tolerance" primmel::Symbol {
+  type = "number"
+  definition {
+    The tolerance register the composite binds across the uses edge.
+  }
+  unit = "g"
+  quantity_kind = "mass"
+  origin = "declared"
+}

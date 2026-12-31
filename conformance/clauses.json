@@ -828,6 +828,21 @@
       "title": "Collection element resolves",
       "statement": "A navigation's lambda member resolves against the element type: an arg bound to collection<T> where T names a declared data class checks its lambda's member accesses against the class's attributes - an unknown member is air (CRITIQUE-3 #4; a bare collection stays untyped).",
       "rule": "C194"
+    },
+    {
+      "id": "CAN-01",
+      "area": "canonical",
+      "title": "Canonical LML profile interchange",
+      "statement": "A canonical Primmel document is a canonical LML profile document (lml \"1.0\", require \"primmel/1.0\", the reserved primmel namespace) using LML core constructs and primmel:: profile instances; the canonical form is a fixed point, foreign profiles are preserved losslessly, and legacy top-level keywords are rejected (PRFL-004).",
+      "specAnchor": "MN 115 clauses 9-13",
+      "rules": [
+        "C195",
+        "C196",
+        "C197",
+        "C198",
+        "C199",
+        "C201"
+      ]
     }
   ]
 }
