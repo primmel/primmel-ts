@@ -1,0 +1,13 @@
+lml "1.0"
+
+package Ceramics {
+  enum FiringProfile {
+    value "low"
+    value "medium"
+    value "high"
+  }
+  class CeramicTile {
+    attribute dimensions, Float { cardinality 2 }
+    attribute firing_profile, FiringProfile
+  }
+}

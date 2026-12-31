@@ -11,12 +11,20 @@
 
 import type {
   LmlAttribute,
+  LmlAttributeDecl,
+  LmlCanonicalModel,
+  LmlClassDecl,
   LmlDiagnostic,
   LmlDocument,
+  LmlEnumDecl,
+  LmlEnumValueDecl,
   LmlGenericMember,
   LmlInstance,
+  LmlMappingDecl,
+  LmlMappingRuleDecl,
   LmlModelBlock,
   LmlNamespace,
+  LmlPackageDecl,
   LmlSpan,
   LmlTopLevelGeneric,
   LmlValue,
@@ -260,6 +268,13 @@ class LmlParser {
   private diagnostics: LmlDiagnostic[] = [];
   private src: string;
   private file?: string;
+  private canonical: LmlCanonicalModel = {
+    packages: [],
+    classes: [],
+    enums: [],
+    mappings: [],
+    others: [],
+  };
 
   constructor(src: string, options: ParseLmlOptions) {
     this.src = src;
@@ -391,7 +406,7 @@ class LmlParser {
             doc.namespaces.push(this.parseNamespace());
             continue;
           case 'models':
-            doc.models.push(this.parseModels());
+            this.parseModelsCanonical(doc);
             continue;
           case 'package': {
             // canonical LML `package Name { ... }` vs legacy manifest `package { ... }`
@@ -399,7 +414,7 @@ class LmlParser {
             if (after?.type === 'punct' && after.value === '{') {
               this.parseLegacyTopLevel(doc, true);
             } else {
-              doc.declarations.push(this.parseGenericTopLevel());
+              this.canonical.packages.push(this.parsePackageDecl());
             }
             continue;
           }
@@ -411,16 +426,25 @@ class LmlParser {
             continue;
           case 'class':
           case 'enum':
+          case 'mapping': {
+            if (t.value === 'class') {
+              this.canonical.classes.push(this.parseClassDecl());
+            } else if (t.value === 'enum') {
+              this.canonical.enums.push(this.parseEnumDecl());
+            } else {
+              this.canonical.mappings.push(this.parseMappingDecl());
+            }
+            continue;
+          }
           case 'data_type':
           case 'primitive':
           case 'view':
-          case 'mapping':
           case 'string_format':
           case 'association':
           case 'include':
           case 'diagram': {
             const decl = this.parseGenericTopLevel();
-            doc.declarations.push(decl);
+            this.canonical.others.push(decl);
             continue;
           }
           default:
@@ -453,7 +477,974 @@ class LmlParser {
       endLine: this.lines.lineCol(this.src.length).line,
       endColumn: this.lines.lineCol(this.src.length).column,
     };
+    doc.canonical = this.canonical;
+    doc.models = this.legacyModelViews(doc.canonical, doc.span);
+    doc.declarations = [
+      ...this.legacyDeclarationViews(doc.canonical, doc.span),
+      ...doc.declarations,
+    ];
     return doc;
+  }
+
+  // ── structured canonical model parsing (RS 3001 canonical form) ────
+
+  /** Scan declaration header tokens until `{` (consumed), newline, or `}`. */
+  private scanHeader(): { tokens: Tok[]; hasBlock: boolean } {
+    const out: Tok[] = [];
+    while (this.pos < this.tokens.length) {
+      const t = this.tokens[this.pos]!;
+      if (t.type === 'newline') {
+        return { tokens: out, hasBlock: false };
+      }
+      if (t.type === 'punct' && t.value === '{') {
+        this.pos++;
+        return { tokens: out, hasBlock: true };
+      }
+      if (t.type === 'punct' && t.value === '}') {
+        return { tokens: out, hasBlock: false };
+      }
+      out.push(t);
+      this.pos++;
+    }
+    return { tokens: out, hasBlock: false };
+  }
+
+  /** Read the remaining tokens on the current line (not the newline). */
+  private readLineTokens(): Tok[] {
+    const out: Tok[] = [];
+    while (this.pos < this.tokens.length) {
+      const t = this.tokens[this.pos]!;
+      if (t.type === 'newline') {
+        break;
+      }
+      if (t.type === 'punct' && t.value === '}') {
+        break;
+      }
+      out.push(t);
+      this.pos++;
+    }
+    return out;
+  }
+
+  /** Read tokens (including newlines) until the matching `}`; consumes it. */
+  private readBracedTokens(open: Tok): Tok[] {
+    const out: Tok[] = [];
+    let depth = 1;
+    while (this.pos < this.tokens.length) {
+      const t = this.next()!;
+      if (t.type === 'punct' && t.value === '{') {
+        depth++;
+      } else if (t.type === 'punct' && t.value === '}') {
+        depth--;
+        if (depth === 0) {
+          return out;
+        }
+      }
+      out.push(t);
+    }
+    throw new LmlParseError('unterminated block', this.span(open));
+  }
+
+  private parseModelsCanonical(doc: LmlDocument): void {
+    const kw = this.next()!; // models
+    const { tokens, hasBlock } = this.scanHeader();
+    if (!hasBlock || tokens.length === 0) {
+      throw new LmlParseError('models needs a name and a block', this.span(kw));
+    }
+    const name = tokens[0]!.value;
+    let version: string | undefined;
+    if (tokens.length > 1) {
+      if (
+        tokens.length >= 3 &&
+        tokens[1]!.raw === 'version' &&
+        tokens[2]!.type === 'string'
+      ) {
+        version = tokens[2]!.value;
+      }
+    }
+    this.canonical.model = {
+      name,
+      ...(version !== undefined ? { version } : {}),
+      span: this.span(kw),
+    };
+    this.parseModelMembersInto(doc, this.canonical);
+  }
+
+  private parseModelMembersInto(
+    doc: LmlDocument,
+    target: LmlCanonicalModel,
+  ): void {
+    for (;;) {
+      this.skipNewlines();
+      const t = this.peek();
+      if (!t) {
+        throw new LmlParseError(
+          'unterminated models block',
+          this.span(this.lastTok()),
+        );
+      }
+      if (t.type === 'punct' && t.value === '}') {
+        this.next();
+        return;
+      }
+      if (t.type !== 'word') {
+        // preserve an unknown member as a foreign-line declaration
+        this.skipUnknownMember();
+        continue;
+      }
+      switch (t.value) {
+        case 'namespace':
+          doc.namespaces.push(this.parseNamespace());
+          continue;
+        case 'class':
+          target.classes.push(this.parseClassDecl());
+          continue;
+        case 'enum':
+          target.enums.push(this.parseEnumDecl());
+          continue;
+        case 'mapping':
+          target.mappings.push(this.parseMappingDecl());
+          continue;
+        case 'package':
+          target.packages.push(this.parsePackageDecl());
+          continue;
+        default: {
+          if (LEGACY_TOP_LEVEL_KEYWORDS.has(t.value)) {
+            this.parseLegacyTopLevel(doc, true);
+            continue;
+          }
+          target.others.push(this.parseGenericTopLevel());
+          continue;
+        }
+      }
+    }
+  }
+
+  private skipUnknownMember(): void {
+    const t = this.peek();
+    if (!t) {
+      return;
+    }
+    if (t.type === 'word') {
+      const { hasBlock } = this.scanHeader();
+      if (hasBlock) {
+        const open = this.tokens[this.pos - 1]!;
+        this.readBracedTokens(open);
+      }
+      return;
+    }
+    this.next();
+  }
+
+  private parsePackageDecl(): LmlPackageDecl {
+    const kw = this.next()!; // package
+    const { tokens, hasBlock } = this.scanHeader();
+    if (!hasBlock || tokens.length === 0) {
+      throw new LmlParseError(
+        'package needs a name and a block',
+        this.span(kw),
+      );
+    }
+    const name = tokens[0]!.value;
+    const decl: LmlPackageDecl = {
+      name,
+      classes: [],
+      enums: [],
+      packages: [],
+      span: this.span(kw),
+    };
+    for (;;) {
+      this.skipNewlines();
+      const t = this.peek();
+      if (!t) {
+        throw new LmlParseError('unterminated package block', this.span(kw));
+      }
+      if (t.type === 'punct' && t.value === '}') {
+        this.next();
+        break;
+      }
+      if (t.type === 'word') {
+        if (t.value === 'class') {
+          decl.classes.push(this.parseClassDecl());
+          continue;
+        }
+        if (t.value === 'enum') {
+          decl.enums.push(this.parseEnumDecl());
+          continue;
+        }
+        if (t.value === 'package') {
+          decl.packages.push(this.parsePackageDecl());
+          continue;
+        }
+      }
+      this.skipUnknownMember();
+    }
+    decl.span = this.span(kw, this.lastTok().end);
+    return decl;
+  }
+
+  private parseClassDecl(): LmlClassDecl {
+    const kw = this.next()!; // class
+    const { tokens, hasBlock } = this.scanHeader();
+    if (!hasBlock || tokens.length === 0) {
+      throw new LmlParseError('class needs a name and a block', this.span(kw));
+    }
+    const first = tokens[0]!;
+    const name = first.type === 'string' ? first.value : first.raw;
+    const suffix = tokens
+      .slice(1)
+      .map(t => (t.type === 'string' ? t.value : t.raw))
+      .join(' ');
+    const decl: LmlClassDecl = {
+      name,
+      ...(suffix !== '' ? { suffix } : {}),
+      attributes: [],
+      mappings: [],
+      span: this.span(kw),
+    };
+    for (;;) {
+      this.skipNewlines();
+      const t = this.peek();
+      if (!t) {
+        throw new LmlParseError('unterminated class block', this.span(kw));
+      }
+      if (t.type === 'punct' && t.value === '}') {
+        this.next();
+        break;
+      }
+      if (t.type === 'word' && t.value === 'definition') {
+        this.next();
+        decl.definition = this.parseDefinitionText();
+        continue;
+      }
+      if (t.type === 'word' && t.value === 'attribute') {
+        decl.attributes.push(this.parseAttributeDecl());
+        continue;
+      }
+      if (t.type === 'word' && t.value === 'mapping') {
+        decl.mappings.push(this.parseMappingDecl());
+        continue;
+      }
+      this.skipUnknownMember();
+    }
+    decl.span = this.span(kw, this.lastTok().end);
+    return decl;
+  }
+
+  private parseDefinitionText(): string {
+    if (this.atPunct('{')) {
+      const open = this.next()!;
+      return this.readBlockText(open);
+    }
+    let parts = this.readLineTokens();
+    if (
+      parts[0] &&
+      ((parts[0].type === 'punct' &&
+        (parts[0].value === '=' || parts[0].value === ':')) ||
+        (parts[0].type === 'word' &&
+          (parts[0].raw === ':' || parts[0].raw === '=')))
+    ) {
+      parts = parts.slice(1);
+    }
+    if (parts.length === 0) {
+      return '';
+    }
+    if (parts.length === 1 && parts[0]!.type === 'string') {
+      return parts[0]!.value;
+    }
+    return parts.map(p => (p.type === 'string' ? p.value : p.raw)).join(' ');
+  }
+
+  private parseAttributeDecl(): LmlAttributeDecl {
+    const kw = this.next()!; // attribute
+    const { tokens, hasBlock } = this.scanHeader();
+    const meaningful = tokens.filter(
+      t => !(t.type === 'punct' && t.value === ','),
+    );
+    if (meaningful.length === 0) {
+      throw new LmlParseError('attribute needs a name', this.span(kw));
+    }
+    const nameTok = meaningful[0]!;
+    const name = nameTok.type === 'string' ? nameTok.value : nameTok.raw;
+    let type: string | undefined;
+    if (meaningful[1]) {
+      type =
+        meaningful[1]!.type === 'string'
+          ? meaningful[1]!.value
+          : meaningful[1]!.raw;
+    }
+    const attr: LmlAttributeDecl = {
+      name,
+      ...(type !== undefined ? { type } : {}),
+      properties: [],
+      hasBlock,
+      span: this.span(kw),
+    };
+    if (hasBlock) {
+      this.parseAttributeBlockMembers(attr, kw);
+    }
+    attr.span = this.span(kw, this.lastTok().end);
+    return attr;
+  }
+
+  private parseAttributeBlockMembers(attr: LmlAttributeDecl, kw: Tok): void {
+    for (;;) {
+      this.skipNewlines();
+      const t = this.peek();
+      if (!t) {
+        throw new LmlParseError('unterminated attribute block', this.span(kw));
+      }
+      if (t.type === 'punct' && t.value === '}') {
+        this.next();
+        return;
+      }
+      if (t.type !== 'word' && t.type !== 'string') {
+        this.skipUnknownMember();
+        continue;
+      }
+      const keyTok = this.next()!;
+      let key = keyTok.type === 'string' ? keyTok.value : keyTok.raw;
+      let keyColonAttached = false;
+      if (keyTok.type === 'word' && key.endsWith(':') && key.length > 1) {
+        key = key.slice(0, -1);
+        keyColonAttached = true;
+      }
+      if (key === 'values') {
+        const save = this.pos;
+        let sawSep = keyColonAttached;
+        if (this.atPunct('=')) {
+          this.next();
+          sawSep = true;
+        } else if (
+          this.peek()?.type === 'word' &&
+          (this.peek()!.raw === ':' || this.peek()!.raw === '=')
+        ) {
+          this.next();
+          sawSep = true;
+        }
+        if (this.atPunct('{')) {
+          const open = this.next()!;
+          const inner = this.readBracedTokens(open);
+          attr.values = this.parseValueSetTokens(inner);
+          continue;
+        }
+        this.pos = save;
+        if (!sawSep) {
+          // fall through to property/value handling
+        }
+      }
+      let line = this.readLineTokens();
+      if (
+        line[0] &&
+        ((line[0]!.type === 'punct' &&
+          (line[0]!.value === '=' || line[0]!.value === ':')) ||
+          (line[0]!.type === 'word' &&
+            (line[0]!.raw === ':' || line[0]!.raw === '=')))
+      ) {
+        line = line.slice(1);
+      }
+      if (key === 'type') {
+        const v = line[0];
+        if (v) {
+          attr.type = v.type === 'string' ? v.value : v.raw;
+        }
+        continue;
+      }
+      if (key === 'cardinality') {
+        const v = line[0];
+        if (v) {
+          attr.cardinality = v.type === 'string' ? v.value : v.raw;
+        }
+        continue;
+      }
+      if (key === 'pattern') {
+        let raw = line.map(t => t.raw).join('');
+        if (raw.startsWith('/') && raw.endsWith('/') && raw.length >= 2) {
+          raw = raw.slice(1, -1);
+        }
+        attr.pattern = raw;
+        continue;
+      }
+      if (key === 'default') {
+        attr.default = this.parseDataValueTokens(line);
+        continue;
+      }
+      attr.properties.push({
+        key,
+        value: this.parseDataValueTokens(line),
+      });
+    }
+  }
+
+  private parseValueSetTokens(tokens: Tok[]): string[] {
+    const values: string[] = [];
+    for (const t of tokens) {
+      if (t.type === 'newline') {
+        continue;
+      }
+      if (t.type === 'punct' && t.value === ',') {
+        continue;
+      }
+      values.push(t.type === 'string' ? t.value : t.raw);
+    }
+    return values;
+  }
+
+  private parseEnumDecl(): LmlEnumDecl {
+    const kw = this.next()!; // enum
+    const { tokens, hasBlock } = this.scanHeader();
+    if (!hasBlock || tokens.length === 0) {
+      throw new LmlParseError('enum needs a name and a block', this.span(kw));
+    }
+    const first = tokens[0]!;
+    const name = first.type === 'string' ? first.value : first.raw;
+    const suffix = tokens
+      .slice(1)
+      .map(t => (t.type === 'string' ? t.value : t.raw))
+      .join(' ');
+    const decl: LmlEnumDecl = {
+      name,
+      ...(suffix !== '' ? { suffix } : {}),
+      values: [],
+      span: this.span(kw),
+    };
+    for (;;) {
+      this.skipNewlines();
+      const t = this.peek();
+      if (!t) {
+        throw new LmlParseError('unterminated enum block', this.span(kw));
+      }
+      if (t.type === 'punct' && t.value === '}') {
+        this.next();
+        break;
+      }
+      if (t.type === 'word' && t.value === 'definition') {
+        this.next();
+        decl.definition = this.parseDefinitionText();
+        continue;
+      }
+      if (t.type === 'word' && t.value === 'value') {
+        const vkw = this.next()!;
+        const vh = this.scanHeader();
+        if (vh.tokens.length === 0) {
+          this.skipUnknownMember();
+          continue;
+        }
+        const nameTok = vh.tokens[0]!;
+        const vname = nameTok.type === 'string' ? nameTok.value : nameTok.raw;
+        const val: LmlEnumValueDecl = {
+          name: vname,
+          hasBlock: vh.hasBlock,
+          span: this.span(vkw),
+        };
+        if (vh.hasBlock) {
+          for (;;) {
+            this.skipNewlines();
+            const vt = this.peek();
+            if (!vt) {
+              throw new LmlParseError(
+                'unterminated value block',
+                this.span(vkw),
+              );
+            }
+            if (vt.type === 'punct' && vt.value === '}') {
+              this.next();
+              break;
+            }
+            if (vt.type === 'word' && vt.value === 'definition') {
+              this.next();
+              val.definition = this.parseDefinitionText();
+              continue;
+            }
+            this.skipUnknownMember();
+          }
+        }
+        val.span = this.span(vkw, this.lastTok().end);
+        decl.values.push(val);
+        continue;
+      }
+      this.skipUnknownMember();
+    }
+    decl.span = this.span(kw, this.lastTok().end);
+    return decl;
+  }
+
+  private parseMappingDecl(): LmlMappingDecl {
+    const kw = this.next()!; // mapping
+    const { tokens, hasBlock } = this.scanHeader();
+    if (!hasBlock || tokens.length === 0) {
+      throw new LmlParseError(
+        'mapping needs a format and a block',
+        this.span(kw),
+      );
+    }
+    const format = tokens[0]!.value;
+    const target =
+      tokens.length > 1
+        ? tokens[1]!.type === 'string'
+          ? tokens[1]!.value
+          : tokens[1]!.raw
+        : undefined;
+    const decl: LmlMappingDecl = {
+      format,
+      ...(target !== undefined ? { target } : {}),
+      rules: [],
+      span: this.span(kw),
+    };
+    for (;;) {
+      this.skipNewlines();
+      const t = this.peek();
+      if (!t) {
+        throw new LmlParseError('unterminated mapping block', this.span(kw));
+      }
+      if (t.type === 'punct' && t.value === '}') {
+        this.next();
+        break;
+      }
+      const line = this.readLineTokens();
+      if (line.length === 0) {
+        continue;
+      }
+      const rule = this.parseMappingRule(line, kw);
+      decl.rules.push(rule);
+    }
+    decl.span = this.span(kw, this.lastTok().end);
+    return decl;
+  }
+
+  private parseMappingRule(line: Tok[], kw: Tok): LmlMappingRuleDecl {
+    const first = line[0]!;
+    const span = this.span(first, line[line.length - 1]!.end);
+    if (first.raw === 'map') {
+      const rest = line.slice(1).filter(t => {
+        if (t.type === 'punct' && t.value === ',') {
+          return false;
+        }
+        return t.raw !== 'to:' && t.raw !== 'to';
+      });
+      if (rest.length === 1) {
+        return {
+          kind: 'map',
+          field: rest[0]!.type === 'string' ? rest[0]!.value : rest[0]!.raw,
+          span,
+        };
+      }
+      if (rest.length >= 2) {
+        return {
+          kind: 'map',
+          wire: rest[0]!.type === 'string' ? rest[0]!.value : rest[0]!.raw,
+          field: rest[1]!.type === 'string' ? rest[1]!.value : rest[1]!.raw,
+          span,
+        };
+      }
+    }
+    void kw;
+    return {
+      kind: 'raw',
+      raw: line.map(t => t.raw).join(' '),
+      span,
+    };
+  }
+
+  private parseDataValueTokens(tokens: Tok[]): LmlValue {
+    const clean = tokens.filter(t => t.type !== 'newline');
+    if (clean.length === 0) {
+      return { kind: 'null' };
+    }
+    const { value } = this.readDataValueTokens(clean, 0);
+    return value;
+  }
+
+  private readDataValueTokens(
+    tokens: Tok[],
+    pos: number,
+  ): { value: LmlValue; next: number } {
+    const token = tokens[pos];
+    if (!token) {
+      return { value: { kind: 'null' }, next: pos };
+    }
+    if (token.type === 'string') {
+      return {
+        value: { kind: 'string', value: token.value, span: this.span(token) },
+        next: pos + 1,
+      };
+    }
+    if (token.type === 'punct' && token.value === '[') {
+      pos += 1;
+      const items: LmlValue[] = [];
+      while (pos < tokens.length && tokens[pos]!.raw !== ']') {
+        if (tokens[pos]!.raw === ',') {
+          pos += 1;
+          continue;
+        }
+        const r = this.readDataValueTokens(tokens, pos);
+        items.push(r.value);
+        pos = r.next;
+      }
+      if (pos < tokens.length && tokens[pos]!.raw === ']') {
+        pos += 1;
+      }
+      return {
+        value: { kind: 'list', items, span: this.span(token) },
+        next: pos,
+      };
+    }
+    if (token.type === 'word') {
+      if (token.raw === 'ref:' || token.raw === 'reference:') {
+        let p = pos + 1;
+        if (
+          tokens[p] &&
+          tokens[p]!.type === 'punct' &&
+          tokens[p]!.value === '('
+        ) {
+          p += 1;
+          const parts: string[] = [];
+          while (p < tokens.length && tokens[p]!.raw !== ')') {
+            parts.push(tokens[p]!.raw);
+            p += 1;
+          }
+          if (p < tokens.length) {
+            p += 1;
+          }
+          return {
+            value: {
+              kind: 'reference',
+              value: parts.join(''),
+              span: this.span(token),
+            },
+            next: p,
+          };
+        }
+      }
+      if (token.raw === 'null') {
+        return {
+          value: { kind: 'null', value: 'null', span: this.span(token) },
+          next: pos + 1,
+        };
+      }
+      if (token.raw === 'true' || token.raw === 'false') {
+        return {
+          value: {
+            kind: 'boolean',
+            boolean: token.raw === 'true',
+            value: token.raw,
+            span: this.span(token),
+          },
+          next: pos + 1,
+        };
+      }
+      const m = /^-?(?:[0-9]+(?:\.[0-9]+)?)(?:[eE][+-]?[0-9]+)?$/.exec(
+        token.raw,
+      );
+      if (m) {
+        return {
+          value: { kind: 'number', value: token.raw, span: this.span(token) },
+          next: pos + 1,
+        };
+      }
+      return {
+        value: { kind: 'string', value: token.raw, span: this.span(token) },
+        next: pos + 1,
+      };
+    }
+    return {
+      value: { kind: 'raw', value: token.raw, span: this.span(token) },
+      next: pos + 1,
+    };
+  }
+
+  // ── legacy generic views derived from the structured model ──────────
+
+  private legacyModelViews(
+    canon: LmlCanonicalModel,
+    span: LmlSpan,
+  ): LmlModelBlock[] {
+    if (!canon.model) {
+      return [];
+    }
+    const members: LmlGenericMember[] = [
+      ...canon.classes.map(c => this.classToGeneric(c)),
+      ...canon.enums.map(e => this.enumToGeneric(e)),
+      ...canon.packages.map(p => this.packageToGeneric(p)),
+      ...canon.mappings.map(m => this.mappingToGeneric(m)),
+    ];
+    return [
+      {
+        name: canon.model.name,
+        ...(canon.model.version !== undefined
+          ? { version: canon.model.version }
+          : {}),
+        members,
+        span: canon.model.span ?? span,
+      },
+    ];
+  }
+
+  private legacyDeclarationViews(
+    canon: LmlCanonicalModel,
+    span: LmlSpan,
+  ): LmlTopLevelGeneric[] {
+    if (canon.model) {
+      return [...canon.others];
+    }
+    const out: LmlTopLevelGeneric[] = [];
+    for (const p of canon.packages) {
+      out.push({
+        keyword: 'package',
+        header: `package ${p.name}`,
+        members: this.packageMembersToGeneric(p),
+        span: p.span,
+      });
+    }
+    for (const c of canon.classes) {
+      out.push({
+        keyword: 'class',
+        header: `class ${c.name}${c.suffix ? ' ' + c.suffix : ''}`,
+        members: this.classMembersToGeneric(c),
+        span: c.span,
+      });
+    }
+    for (const e of canon.enums) {
+      out.push({
+        keyword: 'enum',
+        header: `enum ${e.name}${e.suffix ? ' ' + e.suffix : ''}`,
+        members: this.enumMembersToGeneric(e),
+        span: e.span,
+      });
+    }
+    for (const m of canon.mappings) {
+      const g = this.mappingToGeneric(m);
+      out.push({
+        keyword: 'mapping',
+        header: g.header ?? `mapping ${m.format}`,
+        ...(g.members ? { members: g.members } : {}),
+        span: m.span,
+      });
+    }
+    out.push(...canon.others);
+    void span;
+    return out;
+  }
+
+  private classToGeneric(c: LmlClassDecl): LmlGenericMember {
+    return {
+      kind: 'block',
+      header: `class ${c.name}${c.suffix ? ' ' + c.suffix : ''}`,
+      text: `class ${c.name}${c.suffix ? ' ' + c.suffix : ''}`,
+      keyword: 'class',
+      members: this.classMembersToGeneric(c),
+      span: c.span,
+    };
+  }
+
+  private classMembersToGeneric(c: LmlClassDecl): LmlGenericMember[] {
+    const members: LmlGenericMember[] = [];
+    if (c.definition !== undefined) {
+      members.push({
+        kind: 'definition',
+        text: `definition ${JSON.stringify(c.definition)}`,
+        keyword: 'definition',
+        definition: c.definition,
+        span: c.span,
+      });
+    }
+    for (const a of c.attributes) {
+      members.push(this.attributeToGeneric(a));
+    }
+    for (const m of c.mappings) {
+      members.push(this.mappingToGeneric(m));
+    }
+    return members;
+  }
+
+  private attributeToGeneric(a: LmlAttributeDecl): LmlGenericMember {
+    const header = `attribute ${a.name}${a.type !== undefined ? ', ' + a.type : ''}`;
+    const members: LmlGenericMember[] = [];
+    if (a.cardinality !== undefined) {
+      members.push({
+        kind: 'line',
+        text: `cardinality ${a.cardinality}`,
+        keyword: 'cardinality',
+        span: a.span,
+      });
+    }
+    if (a.pattern !== undefined) {
+      members.push({
+        kind: 'line',
+        text: `pattern /${a.pattern}/`,
+        keyword: 'pattern',
+        span: a.span,
+      });
+    }
+    for (const p of a.properties) {
+      if (p.key === 'definition' && p.value.kind === 'string') {
+        const text = p.value.value ?? '';
+        members.push({
+          kind: 'definition',
+          text: `definition ${JSON.stringify(text)}`,
+          keyword: 'definition',
+          definition: text,
+          span: a.span,
+        });
+      } else if (p.value.kind === 'string') {
+        members.push({
+          kind: 'line',
+          text: `${p.key} ${p.value.value ?? ''}`,
+          keyword: p.key,
+          span: a.span,
+        });
+      } else {
+        members.push({
+          kind: 'line',
+          text: `${p.key} = ${this.legacyValueText(p.value)}`,
+          keyword: p.key,
+          span: a.span,
+        });
+      }
+    }
+    if (members.length === 0) {
+      return {
+        kind: 'line',
+        text: header,
+        keyword: 'attribute',
+        span: a.span,
+      };
+    }
+    return {
+      kind: 'block',
+      header,
+      text: header,
+      keyword: 'attribute',
+      members,
+      span: a.span,
+    };
+  }
+
+  private legacyValueText(v: LmlValue): string {
+    switch (v.kind) {
+      case 'string':
+        return JSON.stringify(v.value ?? '');
+      case 'number':
+      case 'raw':
+        return v.value ?? '';
+      case 'boolean':
+        return v.boolean ? 'true' : 'false';
+      case 'null':
+        return 'null';
+      case 'reference':
+        return `ref:(${v.value ?? ''})`;
+      case 'list':
+        return `[ ${(v.items ?? []).map(i => this.legacyValueText(i)).join(', ')} ]`;
+      case 'map':
+        return `{ ${(v.entries ?? [])
+          .map(
+            e => `${JSON.stringify(e.key)}: ${this.legacyValueText(e.value)}`,
+          )
+          .join(', ')} }`;
+      case 'block':
+        return `{\n${v.text ?? ''}\n}`;
+      default:
+        return v.value ?? '';
+    }
+  }
+
+  private enumToGeneric(e: LmlEnumDecl): LmlGenericMember {
+    const header = `enum ${e.name}${e.suffix ? ' ' + e.suffix : ''}`;
+    return {
+      kind: 'block',
+      header,
+      text: header,
+      keyword: 'enum',
+      members: this.enumMembersToGeneric(e),
+      span: e.span,
+    };
+  }
+
+  private enumMembersToGeneric(e: LmlEnumDecl): LmlGenericMember[] {
+    const out: LmlGenericMember[] = [];
+    if (e.definition !== undefined) {
+      out.push({
+        kind: 'definition',
+        text: `definition ${JSON.stringify(e.definition)}`,
+        keyword: 'definition',
+        definition: e.definition,
+        span: e.span,
+      });
+    }
+    for (const v of e.values) {
+      if (v.hasBlock || v.definition !== undefined) {
+        out.push({
+          kind: 'block',
+          header: `value ${v.name}`,
+          text: `value ${v.name}`,
+          keyword: 'value',
+          members:
+            v.definition !== undefined
+              ? [
+                  {
+                    kind: 'definition',
+                    text: `definition ${JSON.stringify(v.definition)}`,
+                    keyword: 'definition',
+                    definition: v.definition,
+                    span: v.span,
+                  },
+                ]
+              : [],
+          span: v.span,
+        });
+      } else {
+        out.push({
+          kind: 'line',
+          text: `value ${v.name}`,
+          keyword: 'value',
+          span: v.span,
+        });
+      }
+    }
+    return out;
+  }
+
+  private mappingToGeneric(m: LmlMappingDecl): LmlGenericMember {
+    const header = `mapping ${m.format}${m.target ? ' ' + m.target : ''}`;
+    const members: LmlGenericMember[] = m.rules.map(r => ({
+      kind: 'line' as const,
+      text:
+        r.kind === 'map'
+          ? r.wire !== undefined
+            ? `map ${JSON.stringify(r.wire)} ${r.field ?? ''}`.trim()
+            : `map ${r.field ?? ''}`.trim()
+          : (r.raw ?? ''),
+      keyword: 'map',
+      span: r.span,
+    }));
+    return {
+      kind: 'block',
+      header,
+      text: header,
+      keyword: 'mapping',
+      members,
+      span: m.span,
+    };
+  }
+
+  private packageToGeneric(p: LmlPackageDecl): LmlGenericMember {
+    const header = `package ${p.name}`;
+    return {
+      kind: 'block',
+      header,
+      text: header,
+      keyword: 'package',
+      members: this.packageMembersToGeneric(p),
+      span: p.span,
+    };
+  }
+
+  private packageMembersToGeneric(p: LmlPackageDecl): LmlGenericMember[] {
+    return [
+      ...p.classes.map(c => this.classToGeneric(c)),
+      ...p.enums.map(e => this.enumToGeneric(e)),
+      ...p.packages.map(sp => this.packageToGeneric(sp)),
+    ];
   }
 
   private parseRequire(doc: LmlDocument): void {
@@ -753,10 +1744,13 @@ class LmlParser {
 
   private parseInstancesBlock(doc: LmlDocument): void {
     this.next(); // instances
-    // optional name
+    // optional collection name
     const t = this.peek();
     if (t && (t.type === 'word' || t.type === 'string')) {
       this.next();
+      doc.instanceCollection = { name: t.value };
+    } else {
+      doc.instanceCollection = doc.instanceCollection ?? {};
     }
     this.skipNewlines();
     if (!this.atPunct('{')) {

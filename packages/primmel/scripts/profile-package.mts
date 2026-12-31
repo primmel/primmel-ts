@@ -183,93 +183,40 @@ function buildDescriptors(): DescriptorRow[] {
 
 function buildManifest(): string {
   const span = { line: 1, column: 1, offset: 0 };
-  const descriptors = buildDescriptors();
-  const attrs = (
-    pairs: Array<[string, LmlInstance['attributes'][number]['value']]>,
-  ): LmlInstance['attributes'] =>
-    pairs.map(([key, value]) => ({ key, value, span }));
-  const str = (s: string) => ({ kind: 'string' as const, value: s });
-  const list = (items: string[]) => ({
-    kind: 'list' as const,
-    items: items.map(s => ({ kind: 'string' as const, value: s })),
-  });
-  const instance = (
-    type: string,
-    fields: Array<[string, LmlInstance['attributes'][number]['value']]>,
-  ) => ({
-    kind: 'instance' as const,
-    instance: { type, attributes: attrs(fields), span },
-  });
+  const strs = (items: string[]) => {
+    const sorted = [...items].sort();
+    return {
+      kind: 'list' as const,
+      items: sorted.map(v => ({ kind: 'string' as const, value: v })),
+    };
+  };
   const manifest: LmlInstance = {
-    name: PRIMMEL_PROFILE_ID,
+    name: PRIMMEL_PROFILE_NAME,
     type: 'primmel::Profile',
     span,
-    attributes: attrs([
-      ['name', str(PRIMMEL_PROFILE_NAME)],
-      ['version', str(PRIMMEL_PROFILE_VERSION)],
-      ['namespace', str(PRIMMEL_NAMESPACE_URI)],
-      ['prefix', str(PRIMMEL_NAMESPACE_PREFIX)],
-      ['uri', str(PRIMMEL_PROFILE_URI)],
-      ['lml', str('1.0')],
-      ['status', str('draft')],
+    attributes: [
+      ['name', { kind: 'string' as const, value: PRIMMEL_PROFILE_NAME }],
+      ['version', { kind: 'string' as const, value: PRIMMEL_PROFILE_VERSION }],
       [
-        'evaluator',
-        instance('primmel::Evaluator', [
-          ['name', str('primmel-ts')],
-          ['role', str('semantic-evaluator')],
-          ['capabilities', list(PRIMMEL_EVALUATOR_CAPABILITIES)],
-          ['foreign', str('delegate-or-refuse')],
-        ]),
+        'namespace',
+        { kind: 'string' as const, value: PRIMMEL_NAMESPACE_PREFIX },
       ],
-      [
-        'capabilities',
-        {
-          kind: 'list',
-          items: PRIMMEL_CAPABILITIES.map(c =>
-            instance('primmel::ProfileCapability', [
-              ['id', str(c.id)],
-              ['description', str(c.description)],
-              ['required', { kind: 'boolean', boolean: c.required }],
-            ]),
-          ),
-        },
-      ],
-      ['requires', list([PRIMMEL_PROFILE_ID])],
+      ['uri', { kind: 'string' as const, value: PRIMMEL_NAMESPACE_URI }],
+      ['evaluator', { kind: 'string' as const, value: 'primmel-ts' }],
       [
         'constructs',
-        {
-          kind: 'list',
-          items: descriptors.map(d =>
-            instance('primmel::ConstructDescriptor', [
-              ['keyword', str(d.keyword)],
-              ['name', str(d.name)],
-              ['kind', str(d.kind)],
-            ]),
-          ),
-        },
+        strs(Object.keys(PROFILE_CLASSES).map(cls => `primmel::${cls}`)),
       ],
-      [
-        'definition',
-        {
-          kind: 'block',
-          text:
-            'The Primmel canonical LML profile, version 1.0. Every Primmel\n' +
-            'package is a canonical LML document requiring this profile.',
-        },
-      ],
-    ]),
+    ].map(([key, value]) => ({
+      key: key as string,
+      value: value as LmlInstance['attributes'][number]['value'],
+      span,
+    })),
   };
   const doc: LmlDocument = {
     lmlVersion: '1.0',
     requires: [PRIMMEL_PROFILE_ID],
-    namespaces: [
-      {
-        name: PRIMMEL_NAMESPACE_PREFIX,
-        uri: PRIMMEL_NAMESPACE_URI,
-        prefix: PRIMMEL_NAMESPACE_PREFIX,
-        span,
-      },
-    ],
+    namespaces: [],
     models: [],
     declarations: [],
     instances: [manifest],

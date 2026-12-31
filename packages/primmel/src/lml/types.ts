@@ -109,6 +109,84 @@ export interface LmlModelBlock {
   raw?: string;
 }
 
+/** An LML model attribute declaration (`attribute name, Type { … }`). */
+export interface LmlAttributeDecl {
+  name: string;
+  type?: string;
+  cardinality?: string;
+  values?: string[];
+  default?: LmlValue;
+  pattern?: string;
+  /** Additional attribute block facets, rendered as `key = value` lines. */
+  properties: Array<{ key: string; value: LmlValue }>;
+  hasBlock: boolean;
+  span: LmlSpan;
+}
+
+export interface LmlMappingRuleDecl {
+  kind: 'map' | 'raw';
+  /** The wire key of a `map "wire" field` rule. */
+  wire?: string;
+  /** The model field of a `map [wire] field` rule. */
+  field?: string;
+  /** Verbatim rule text for non-map mapping rules. */
+  raw?: string;
+  span: LmlSpan;
+}
+
+export interface LmlMappingDecl {
+  format: string;
+  target?: string;
+  rules: LmlMappingRuleDecl[];
+  span: LmlSpan;
+}
+
+export interface LmlClassDecl {
+  name: string;
+  /** Any header tokens after the class name (e.g. a parent reference). */
+  suffix?: string;
+  definition?: string;
+  attributes: LmlAttributeDecl[];
+  mappings: LmlMappingDecl[];
+  span: LmlSpan;
+}
+
+export interface LmlEnumValueDecl {
+  name: string;
+  definition?: string;
+  hasBlock: boolean;
+  span: LmlSpan;
+}
+
+export interface LmlEnumDecl {
+  name: string;
+  suffix?: string;
+  definition?: string;
+  values: LmlEnumValueDecl[];
+  span: LmlSpan;
+}
+
+export interface LmlPackageDecl {
+  name: string;
+  classes: LmlClassDecl[];
+  enums: LmlEnumDecl[];
+  packages: LmlPackageDecl[];
+  span: LmlSpan;
+}
+
+/** The structured canonical-LML declaration model the canonical formatter
+ *  emits (RS 3001 canonical form: namespaces, packages, classes, enums,
+ *  mappings, then instances). */
+export interface LmlCanonicalModel {
+  model?: { name: string; version?: string; span?: LmlSpan };
+  packages: LmlPackageDecl[];
+  classes: LmlClassDecl[];
+  enums: LmlEnumDecl[];
+  mappings: LmlMappingDecl[];
+  /** Other LML core declarations (string_format, view, …) preserved in order. */
+  others: LmlTopLevelGeneric[];
+}
+
 export interface LmlTopLevelGeneric {
   keyword: string;
   header: string;
@@ -124,10 +202,16 @@ export interface LmlDocument {
   requires: string[];
   namespaces: LmlNamespace[];
   models: LmlModelBlock[];
+  /** Structured canonical declaration model (compatibility view in
+   *  `models`/`declarations` is derived from it). */
+  canonical?: LmlCanonicalModel;
   /** Top-level LML declarations (mapping, string_format, view, association,
    *  class/enum/data_type/primitive outside models, include) in source order. */
   declarations: LmlTopLevelGeneric[];
   instances: LmlInstance[];
+  /** Present when the instances were authored inside an `instances [Name]`
+   *  collection; the canonical form keeps the collection form. */
+  instanceCollection?: { name?: string };
   /** Foreign-profile top-level nodes preserved raw (in source order). */
   foreign: LmlTopLevelGeneric[];
   diagnostics: LmlDiagnostic[];

@@ -1,0 +1,29 @@
+lml "1.0"
+
+models NullStore {
+  class Tracked {
+    attribute note, String
+
+    attribute absent, String
+
+    attribute count, Integer
+  }
+}
+
+instances {
+  Tracked "first" {
+    note = ""
+
+    absent = null
+
+    count = 7
+  }
+
+  Tracked "second" {
+    note = "say \"hi\" and 'bye'"
+
+    absent = "present"
+
+    count = 2
+  }
+}

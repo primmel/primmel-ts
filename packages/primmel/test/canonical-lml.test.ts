@@ -42,7 +42,7 @@ import {
   expressionSource,
   PROFILE_CLASSES,
   PROFILE_ENUMS,
-  PRIMMEL_PROFILE_ID,
+  PRIMMEL_PROFILE_NAME,
 } from '../src/lml/index';
 import { migrateFile, migratePackage } from '../src/migrate';
 import { fmtPackage } from '../src/fmt';
@@ -86,15 +86,33 @@ describe('canonical LML parser + canonical formatter', () => {
     assert.match(out, /label = "a \\"b\\" \\\\ c"/);
   });
 
-  it('emits profile requires first and the primmel namespace first', () => {
-    const src = readFix('base.lml');
+  it('emits requires and namespaces in authored order', () => {
+    const src = `lml "1.0"
+
+require "selm/1.0"
+require "primmel/1.0"
+
+namespace selm {
+  uri "https://www.selagraph.org/ns/selm#"
+  prefix selm
+}
+
+namespace primmel {
+  uri "urn:primmel:vocab:"
+  prefix primmel
+}
+
+instances {
+  primmel::Symbol "x" {
+    type = "number"
+  }
+}
+`;
     const out = formatLmlDocument(parseLml(src));
     assert.ok(
-      out.indexOf('require "primmel/1.0"') < out.indexOf('namespace primmel'),
+      out.indexOf('require "selm/1.0"') < out.indexOf('require "primmel/1.0"'),
     );
-    assert.ok(
-      out.indexOf('namespace primmel') < out.indexOf('namespace acme_base'),
-    );
+    assert.ok(out.indexOf('namespace selm') < out.indexOf('namespace primmel'));
   });
 });
 
@@ -129,14 +147,26 @@ describe('primmel/1.0 profile model and manifest package', () => {
     assert.deepEqual(errs, []);
     const inst = doc.instances.find(i => i.type === 'primmel::Profile');
     assert.ok(inst);
-    assert.equal(inst!.name, PRIMMEL_PROFILE_ID);
+    assert.equal(inst!.name, PRIMMEL_PROFILE_NAME);
+    assert.deepEqual(
+      inst!.attributes.map(a => a.key),
+      ['name', 'version', 'namespace', 'uri', 'evaluator', 'constructs'],
+    );
+    assert.equal(
+      inst!.attributes.find(a => a.key === 'namespace')?.value.value,
+      'primmel',
+    );
+    assert.equal(
+      inst!.attributes.find(a => a.key === 'uri')?.value.value,
+      'urn:primmel:vocab:',
+    );
     const constructs = inst!.attributes.find(
       a => a.key === 'constructs',
     )?.value;
     assert.equal(constructs?.kind, 'list');
     assert.ok(
       (constructs?.items ?? []).length > 90,
-      'one descriptor per construct',
+      'one qualified construct name per profile class',
     );
     const capability = readFileSync(
       join(PROFILE_DIR, 'capabilities.json'),
@@ -163,7 +193,7 @@ describe('canonical LML load/dump', () => {
     assert.equal(std.symbols[0]!.quantityKind, 'mass');
     const out = dump(std);
     assert.equal(formatLmlDocument(parseLml(out)), out);
-    assert.match(out, /instance "tolerance" primmel::Symbol/);
+    assert.match(out, /primmel::Symbol "tolerance"/);
   });
 
   it('loads requirements, limits, verdicts and uncertainty budgets', () => {
@@ -197,7 +227,7 @@ describe('canonical LML load/dump', () => {
     assert.match(dump(std), /symbol tolerance/);
     const canonical = dumpCanonical(std);
     assert.match(canonical, /^lml "1\.0"/);
-    assert.match(canonical, /instance "tolerance" primmel::Symbol/);
+    assert.match(canonical, /primmel::Symbol "tolerance"/);
     assert.equal(dumpCanonical(load(canonical)), canonical);
   });
 });
@@ -266,7 +296,7 @@ describe('foreign-profile preservation', () => {
     const out = dump(std);
     assert.match(out, /namespace selm \{/);
     assert.match(out, /uri "https:\/\/www\.selagraph\.org\/ns\/selm#"/);
-    assert.match(out, /instance "doc-1" selm::Document \{/);
+    assert.match(out, /selm::Document "doc-1" \{/);
     assert.match(out, /instance selm::Region \{/);
     assert.match(out, /opaque-expression/);
     // load -> dump -> load -> dump is stable and the foreign node survives
@@ -446,7 +476,7 @@ describe('canonical LML packages, loader and fmt/migrate', () => {
     assert.equal(std.symbols[0]!.id, 'tolerance');
     const manifest = dumpPackage(std.packageManifest!);
     assert.match(manifest, /^lml "1\.0"/);
-    assert.match(manifest, /instance "acme-base" primmel::Package/);
+    assert.match(manifest, /primmel::Package "acme-base"/);
     assert.equal(dumpPackage(std.packageManifest!), manifest);
   });
 
@@ -493,7 +523,7 @@ describe('canonical LML packages, loader and fmt/migrate', () => {
     migratePackage(dir, { write: true });
     const manifest = readFileSync(join(dir, 'package.primmel'), 'utf8');
     assert.match(manifest, /^lml "1\.0"/);
-    assert.match(manifest, /instance "acme-base" primmel::Package/);
+    assert.match(manifest, /primmel::Package "acme-base"/);
     assert.equal(dumpPackage(loadPackage(dir).packageManifest!), manifest);
   });
 

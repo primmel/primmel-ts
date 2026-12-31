@@ -1,0 +1,11 @@
+lml "1.0"
+
+models Ceramics {
+  class Sample {
+    attribute mass, String
+
+    mapping json {
+      map "weight" mass
+    }
+  }
+}

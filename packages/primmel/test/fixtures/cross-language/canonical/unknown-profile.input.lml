@@ -1,0 +1,22 @@
+lml "1.0"
+
+namespace acme {
+  prefix acme
+  uri "https://example.org/ns/acme#"
+}
+
+require "acme/1.0"
+
+models AcmeRegistry {
+  class Widget {
+    attribute code, String
+    attribute grade, String
+  }
+}
+
+instances {
+  AcmeRegistry::Widget "widget-1" {
+    code = "W-1"
+    grade = "A"
+  }
+}

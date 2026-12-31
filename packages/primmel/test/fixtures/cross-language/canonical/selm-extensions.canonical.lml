@@ -1,0 +1,68 @@
+lml "1.0"
+
+require "selm/1.0"
+
+namespace selm {
+  uri "https://www.selagraph.org/ns/selm#"
+  prefix selm
+}
+
+instances {
+  selm::Template "entry" {
+    name = "entry"
+
+    target = "Entry"
+  }
+
+  selm::View "html-view" {
+    name = "html-view"
+
+    show = "html"
+  }
+
+  selm::Rule "moisture" {
+    name = "moisture"
+
+    expression = "sample.moisture <= 15 %"
+  }
+
+  selm::Assertion "has-samples" {
+    expression = "count(samples) > 0"
+
+    message = "The document declares at least one sample."
+  }
+
+  selm::Surface "asciimath" {
+    name = "asciimath"
+
+    parse = "asciimath-parse"
+
+    render = "asciimath-render"
+  }
+
+  selm::Projection "json" {
+    name = "json"
+
+    target = "json"
+  }
+
+  selm::Data "limits" {
+    name = "limits"
+
+    format = "yaml"
+
+    source = "limits.yaml"
+  }
+
+  selm::Security "protected" {
+    classification = "internal"
+
+    algorithm = "synthetic-iv"
+  }
+
+  selm::Evaluation "bounded" {
+    mode = "incremental"
+
+    budget = "1000"
+  }
+}

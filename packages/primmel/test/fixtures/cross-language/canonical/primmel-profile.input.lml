@@ -1,0 +1,39 @@
+lml "1.0"
+
+namespace primmel {
+  prefix primmel
+  uri "urn:primmel:vocab:"
+}
+
+require "primmel/1.0"
+
+instances {
+  primmel::Subject "rice" {
+    name = "rice"
+    kind = "sample"
+  }
+  primmel::Requirement "REQ-001" {
+    id = "REQ-001"
+    statement = "The mass fraction of moisture shall not exceed 15 %."
+    obligation = "shall"
+  }
+  primmel::Limit "LIM-001" {
+    id = "LIM-001"
+    expression = "moisture <= 15 %"
+  }
+  primmel::ConformanceTest "TEST-001" {
+    id = "TEST-001"
+    requirement = "REQ-001"
+    method = "test"
+  }
+  primmel::Verdict "VERDICT-001" {
+    id = "VERDICT-001"
+    test = "TEST-001"
+    result = "pass"
+  }
+  primmel::Evidence "EVIDENCE-001" {
+    id = "EVIDENCE-001"
+    verdict = "VERDICT-001"
+    artifact = "report.xml"
+  }
+}

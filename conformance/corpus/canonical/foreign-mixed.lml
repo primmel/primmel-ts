@@ -5,23 +5,32 @@ require "selm/1.0"
 
 namespace primmel {
   uri "urn:primmel:vocab:"
-  prefix "primmel"
+  prefix primmel
 }
 
 namespace selm {
   uri "https://www.selagraph.org/ns/selm#"
-  prefix "selm"
+  prefix selm
 }
 
-instance "metrology" primmel::Symbol {
-  type = "number"
-  unit = "kg"
-}
+instances {
+  primmel::Symbol "metrology" {
+    type = "number"
 
-instance "doc-1" selm::Document {
-  title = "The Selagraph document"
-  regions = [
-    instance selm::Region { id = "scope" role = "normative" }
-  ]
-  extensions = { "opaque-expression": "(a + b) / c" }
+    unit = "kg"
+  }
+
+  selm::Document "doc-1" {
+    title = "The Selagraph document"
+
+    regions = [
+      instance selm::Region {
+        id = "scope"
+
+        role = "normative"
+      }
+    ]
+
+    extensions = { "opaque-expression": "(a + b) / c" }
+  }
 }

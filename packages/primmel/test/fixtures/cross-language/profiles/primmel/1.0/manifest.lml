@@ -1,0 +1,17 @@
+lml "1.0"
+
+require "primmel/1.0"
+
+primmel::Profile "primmel" {
+  name = "primmel"
+
+  version = "1.0"
+
+  namespace = "primmel"
+
+  uri = "urn:primmel:vocab:"
+
+  evaluator = "primmel"
+
+  constructs = ["subject", "requirement", "limit", "conformance-test", "verdict", "evidence", "process", "state-machine", "form", "passport"]
+}
