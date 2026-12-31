@@ -1,0 +1,16 @@
+lml "1.0"
+
+models Glaze {
+  namespace GlazeNs {
+    prefix glaze
+    uri "https://example.org/ns/glaze#"
+  }
+  class Glaze {
+    attribute color, String { default = "Clear" }
+    attribute level, String { values { "low", "medium", "high" } }
+    attribute code, String {
+      pattern /[A-Z]+/
+      cardinality 0..1
+    }
+  }
+}

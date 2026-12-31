@@ -1,0 +1,46 @@
+lml "1.0"
+
+require "selm/1.0"
+
+namespace selm {
+  uri "https://www.selagraph.org/ns/selm#"
+  prefix selm
+}
+
+class Sample {
+  attribute mass, String
+
+  attribute moisture, String
+}
+
+instances {
+  Sample "sample-1" {
+    mass = "2.5 g"
+
+    moisture = "15 %"
+  }
+
+  selm::Node "scope" {
+    type = "iso-standard.section.scope"
+
+    id = "scope"
+
+    title = "Scope"
+
+    role = "section"
+  }
+
+  selm::Slot "term" {
+    name = "term"
+
+    value = "rice"
+  }
+
+  selm::Region "foreword" {
+    name = "iso-standard.foreword"
+
+    title = "Foreword"
+
+    locale = "en"
+  }
+}
