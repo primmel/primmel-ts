@@ -8,7 +8,12 @@
 // delegated or refused with PRFL-009.
 // ─────────────────────────────────────────────────────────────────────
 
-import type { LmlDiagnostic, LmlDocument, LmlInstance, LmlValue } from './types';
+import type {
+  LmlDiagnostic,
+  LmlDocument,
+  LmlInstance,
+  LmlValue,
+} from './types';
 import {
   PRIMMEL_NAMESPACE_PREFIX,
   PRIMMEL_NAMESPACE_URI,
@@ -34,7 +39,14 @@ export {
 
 /** A supporting class's base attributes are always admissible on a
  *  profile instance (base class primmel::Object). */
-const BASE_ATTRIBUTES = new Set(['id', 'label', 'definition', 'refs', 'span', 'extensions']);
+const BASE_ATTRIBUTES = new Set([
+  'id',
+  'label',
+  'definition',
+  'refs',
+  'span',
+  'extensions',
+]);
 
 export interface ProfileCapability {
   id: string;
@@ -66,12 +78,14 @@ export const PRIMMEL_CAPABILITIES: ProfileCapability[] = [
   },
   {
     id: 'profile.manifest',
-    description: 'The profile manifest is a canonical primmel::Profile instance.',
+    description:
+      'The profile manifest is a canonical primmel::Profile instance.',
     required: true,
   },
   {
     id: 'migration.legacy',
-    description: 'Legacy .prl documents are readable during the migration window.',
+    description:
+      'Legacy .prl documents are readable during the migration window.',
     required: false,
   },
 ];
@@ -105,7 +119,9 @@ export function registerForeignProfile(reg: ForeignProfileRegistration): void {
 }
 
 /** Look up a registered foreign profile by namespace prefix. */
-export function foreignProfile(name: string): ForeignProfileRegistration | undefined {
+export function foreignProfile(
+  name: string,
+): ForeignProfileRegistration | undefined {
   return foreignProfiles.get(name);
 }
 
@@ -198,7 +214,9 @@ function instanceAttr(inst: LmlInstance, key: string): LmlValue | undefined {
 
 /** The manifest validation (PRFL-012 / C195): required attributes and
  *  their expected values for a primmel::Profile instance. */
-export function validateProfileManifestInstance(inst: LmlInstance): LmlDiagnostic[] {
+export function validateProfileManifestInstance(
+  inst: LmlInstance,
+): LmlDiagnostic[] {
   const diagnostics: LmlDiagnostic[] = [];
   const required = [
     'name',
@@ -367,13 +385,19 @@ function validateInstance(
   }
 }
 
-function checkExpressionInstance(inst: LmlInstance, out: LmlDiagnostic[]): void {
+function checkExpressionInstance(
+  inst: LmlInstance,
+  out: LmlDiagnostic[],
+): void {
   if (inst.type !== 'primmel::Expression') {
     return;
   }
   const dialect = instanceAttr(inst, 'dialect');
   if (dialect !== undefined) {
-    if (dialect.kind !== 'string' || !(PROFILE_ENUMS.ExpressionDialect ?? []).includes(dialect.value ?? '')) {
+    if (
+      dialect.kind !== 'string' ||
+      !(PROFILE_ENUMS.ExpressionDialect ?? []).includes(dialect.value ?? '')
+    ) {
       out.push({
         code: 'PRFL-010',
         message: `primmel::Expression dialect "${String(dialect.value ?? '')}" is not in the closed ExpressionDialect enum`,
@@ -400,7 +424,9 @@ export function validateLmlDocument(doc: LmlDocument): LmlDiagnostic[] {
 
   // PRFL-002 — reserved namespace conflict
   for (const ns of doc.namespaces) {
-    const claimsPrimmel = ns.name === PRIMMEL_NAMESPACE_PREFIX || ns.prefix === PRIMMEL_NAMESPACE_PREFIX;
+    const claimsPrimmel =
+      ns.name === PRIMMEL_NAMESPACE_PREFIX ||
+      ns.prefix === PRIMMEL_NAMESPACE_PREFIX;
     if (claimsPrimmel) {
       if (ns.uri !== undefined && ns.uri !== PRIMMEL_NAMESPACE_URI) {
         out.push({
@@ -419,7 +445,11 @@ export function validateLmlDocument(doc: LmlDocument): LmlDiagnostic[] {
         });
       }
     }
-    if (ns.uri === PRIMMEL_NAMESPACE_URI && ns.prefix !== undefined && ns.prefix !== PRIMMEL_NAMESPACE_PREFIX) {
+    if (
+      ns.uri === PRIMMEL_NAMESPACE_URI &&
+      ns.prefix !== undefined &&
+      ns.prefix !== PRIMMEL_NAMESPACE_PREFIX
+    ) {
       out.push({
         code: 'PRFL-002',
         message: `namespace uri "${PRIMMEL_NAMESPACE_URI}" claimed with prefix "${ns.prefix}"`,
@@ -461,7 +491,10 @@ export function validateLmlDocument(doc: LmlDocument): LmlDiagnostic[] {
   // A document with profile instances but no profile prologue: PRFL-001/005
   const seen = new Set<LmlInstance>();
   for (const inst of doc.instances) {
-    if (inst.type.startsWith('primmel::') && !doc.requires.includes(PRIMMEL_PROFILE_ID)) {
+    if (
+      inst.type.startsWith('primmel::') &&
+      !doc.requires.includes(PRIMMEL_PROFILE_ID)
+    ) {
       out.push({
         code: 'PRFL-001',
         message: `profile instance "${inst.type}" used without a required primmel/1.0 profile`,

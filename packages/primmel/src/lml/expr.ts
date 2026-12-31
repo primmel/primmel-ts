@@ -80,7 +80,10 @@ export function exprAstToNode(ast: ExprAst): LmlInstance {
       return nodeInstance('primmel::ExprNode', [
         ['kind', str('call')],
         ['callee', str(ast.callee)],
-        ['arguments', { kind: 'list', items: ast.args.map(field.bind(null, 'arg')) }],
+        [
+          'arguments',
+          { kind: 'list', items: ast.args.map(field.bind(null, 'arg')) },
+        ],
       ]);
     case 'member':
       return nodeInstance('primmel::ExprNode', [
@@ -153,7 +156,9 @@ export function exprNodeToSource(node: LmlInstance): string {
       const args =
         argsVal?.kind === 'list'
           ? (argsVal.items ?? [])
-              .map(a => (a.kind === 'instance' ? exprNodeToSource(a.instance!) : ''))
+              .map(a =>
+                a.kind === 'instance' ? exprNodeToSource(a.instance!) : '',
+              )
               .filter(a => a !== '')
           : [];
       return `${callee}(${args.join(', ')})`;
@@ -244,7 +249,9 @@ export function expressionStructureConsistent(inst: LmlInstance): boolean {
   }
   try {
     const printed = exprNodeToSource(body);
-    return normalizedSource(printed) === normalizedSource(expressionSource(inst));
+    return (
+      normalizedSource(printed) === normalizedSource(expressionSource(inst))
+    );
   } catch {
     return false;
   }

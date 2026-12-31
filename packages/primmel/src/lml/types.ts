@@ -84,12 +84,7 @@ export interface LmlNamespace {
 }
 
 export interface LmlGenericMember {
-  kind:
-    | 'line'
-    | 'block'
-    | 'instance'
-    | 'definition'
-    | 'raw';
+  kind: 'line' | 'block' | 'instance' | 'definition' | 'raw';
   /** canonical single-line text, e.g. `attribute serial_number, String` */
   text?: string;
   /** the keyword the member opens with */
@@ -149,5 +144,10 @@ export function spanOf(
   offset: number,
   endOffset?: number,
 ): LmlSpan {
-  return { line, column, offset, ...(endOffset !== undefined ? { endOffset } : {}) };
+  return {
+    line,
+    column,
+    offset,
+    ...(endOffset !== undefined ? { endOffset } : {}),
+  };
 }

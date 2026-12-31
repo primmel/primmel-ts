@@ -11,7 +11,13 @@
 // structure is the author's.
 // ─────────────────────────────────────────────────────────────────────
 
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { load, loadFile, dump } from './ser-des/index';
 import {
@@ -50,7 +56,10 @@ function walkPrl(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-function formatCanonicalFile(file: string, src: string): {
+function formatCanonicalFile(
+  file: string,
+  src: string,
+): {
   status: FmtFileResult['status'];
   text?: string;
 } {
@@ -66,7 +75,10 @@ function formatCanonicalFile(file: string, src: string): {
     if (again !== canonical) {
       return { status: 'unstable' };
     }
-    return { status: canonical === src ? 'unchanged' : 'formatted', text: canonical };
+    return {
+      status: canonical === src ? 'unchanged' : 'formatted',
+      text: canonical,
+    };
   } catch {
     return { status: 'unstable' };
   }
@@ -81,7 +93,11 @@ export function fmtPackage(dir: string, check = false): FmtResult {
     const mtext = readFileSync(manifestPath, 'utf8');
     if (isCanonicalLmlSource(mtext)) {
       const r = formatCanonicalFile(manifestPath, mtext);
-      if (r.status !== 'unstable' && r.text !== undefined && r.status !== 'unchanged') {
+      if (
+        r.status !== 'unstable' &&
+        r.text !== undefined &&
+        r.status !== 'unchanged'
+      ) {
         if (!check) {
           writeFileSync(manifestPath, r.text);
           result.written += 1;

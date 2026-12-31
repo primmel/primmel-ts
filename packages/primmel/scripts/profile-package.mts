@@ -25,10 +25,7 @@ import {
   PRIMMEL_PROFILE_URI,
   PRIMMEL_PROFILE_VERSION,
 } from '../src/lml/profile.ts';
-import {
-  PROFILE_CLASSES,
-  PROFILE_ENUMS,
-} from '../src/lml/profile-model.ts';
+import { PROFILE_CLASSES, PROFILE_ENUMS } from '../src/lml/profile-model.ts';
 import {
   KEYWORD_TO_CLASS,
   LML_NATIVE_KEYWORDS,
@@ -59,7 +56,12 @@ function buildProfileModel(): string {
     lmlVersion: '1.0',
     requires: [],
     namespaces: [
-      { name: PRIMMEL_NAMESPACE_PREFIX, uri: PRIMMEL_NAMESPACE_URI, prefix: PRIMMEL_NAMESPACE_PREFIX, span: { line: 1, column: 1, offset: 0 } },
+      {
+        name: PRIMMEL_NAMESPACE_PREFIX,
+        uri: PRIMMEL_NAMESPACE_URI,
+        prefix: PRIMMEL_NAMESPACE_PREFIX,
+        span: { line: 1, column: 1, offset: 0 },
+      },
     ],
     models: [
       {
@@ -128,11 +130,22 @@ function buildDescriptors(): DescriptorRow[] {
   };
   // The four special declarations (MN 114 clause 9.2).
   add({ keyword: 'root', name: 'models', kind: 'special' });
-  add({ keyword: 'version', name: 'primmel::Package.version', kind: 'special' });
+  add({
+    keyword: 'version',
+    name: 'primmel::Package.version',
+    kind: 'special',
+  });
   add({ keyword: 'metadata', name: 'primmel::Package', kind: 'special' });
   add({ keyword: 'package', name: 'primmel::Package', kind: 'special' });
   // LML-native carrier constructs.
-  for (const kw of ['class', 'enum', 'instance', 'mapping', 'string_format', 'namespace']) {
+  for (const kw of [
+    'class',
+    'enum',
+    'instance',
+    'mapping',
+    'string_format',
+    'namespace',
+  ]) {
     add({ keyword: kw, name: kw, kind: 'native' });
   }
   // Every kernel construct keyword + its registered aliases.
@@ -151,7 +164,11 @@ function buildDescriptors(): DescriptorRow[] {
       if (LML_NATIVE_KEYWORDS.has(alias)) {
         add({ keyword: alias, name: alias, kind: 'native' });
       } else {
-        add({ keyword: alias, name: `primmel::${acls ?? cls ?? kw}`, kind: 'profile' });
+        add({
+          keyword: alias,
+          name: `primmel::${acls ?? cls ?? kw}`,
+          kind: 'profile',
+        });
       }
       if (!(alias in KEYWORD_TO_CLASS) && alias !== 'view') {
         // alias table-driven name still resolves to the canonical class
@@ -246,7 +263,12 @@ function buildManifest(): string {
     lmlVersion: '1.0',
     requires: [PRIMMEL_PROFILE_ID],
     namespaces: [
-      { name: PRIMMEL_NAMESPACE_PREFIX, uri: PRIMMEL_NAMESPACE_URI, prefix: PRIMMEL_NAMESPACE_PREFIX, span },
+      {
+        name: PRIMMEL_NAMESPACE_PREFIX,
+        uri: PRIMMEL_NAMESPACE_URI,
+        prefix: PRIMMEL_NAMESPACE_PREFIX,
+        span,
+      },
     ],
     models: [],
     declarations: [],
@@ -315,7 +337,9 @@ function main(): void {
     if (check) {
       const existing = existsSync(path) ? readFileSync(path, 'utf8') : null;
       if (existing !== content) {
-        process.stderr.write(`profile-package: ${name} is stale (run profile-package)\n`);
+        process.stderr.write(
+          `profile-package: ${name} is stale (run profile-package)\n`,
+        );
         drift += 1;
       }
     } else {

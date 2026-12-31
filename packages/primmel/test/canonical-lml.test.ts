@@ -89,19 +89,29 @@ describe('canonical LML parser + canonical formatter', () => {
   it('emits profile requires first and the primmel namespace first', () => {
     const src = readFix('base.lml');
     const out = formatLmlDocument(parseLml(src));
-    assert.ok(out.indexOf('require "primmel/1.0"') < out.indexOf('namespace primmel'));
-    assert.ok(out.indexOf('namespace primmel') < out.indexOf('namespace acme_base'));
+    assert.ok(
+      out.indexOf('require "primmel/1.0"') < out.indexOf('namespace primmel'),
+    );
+    assert.ok(
+      out.indexOf('namespace primmel') < out.indexOf('namespace acme_base'),
+    );
   });
 });
 
 describe('primmel/1.0 profile model and manifest package', () => {
   const modelSrc = readFileSync(join(PROFILE_DIR, 'primmel-1.0.lml'), 'utf8');
-  const manifestSrc = readFileSync(join(PROFILE_DIR, 'primmel-1.0.primmel'), 'utf8');
+  const manifestSrc = readFileSync(
+    join(PROFILE_DIR, 'primmel-1.0.primmel'),
+    'utf8',
+  );
 
   it('the profile model is canonical LML and a fixed point', () => {
     const doc = parseLml(modelSrc, { file: 'primmel-1.0.lml' });
     assert.equal(formatLmlDocument(doc), modelSrc);
-    assert.equal(validateLmlDocument(doc).filter(d => d.severity === 'error').length, 0);
+    assert.equal(
+      validateLmlDocument(doc).filter(d => d.severity === 'error').length,
+      0,
+    );
     const model = doc.models.find(m => m.name === 'Primmel');
     assert.ok(model, 'the model declares models Primmel');
     const classes = model!.members
@@ -120,15 +130,26 @@ describe('primmel/1.0 profile model and manifest package', () => {
     const inst = doc.instances.find(i => i.type === 'primmel::Profile');
     assert.ok(inst);
     assert.equal(inst!.name, PRIMMEL_PROFILE_ID);
-    const constructs = inst!.attributes.find(a => a.key === 'constructs')?.value;
+    const constructs = inst!.attributes.find(
+      a => a.key === 'constructs',
+    )?.value;
     assert.equal(constructs?.kind, 'list');
-    assert.ok((constructs?.items ?? []).length > 90, 'one descriptor per construct');
-    const capability = readFileSync(join(PROFILE_DIR, 'capabilities.json'), 'utf8');
+    assert.ok(
+      (constructs?.items ?? []).length > 90,
+      'one descriptor per construct',
+    );
+    const capability = readFileSync(
+      join(PROFILE_DIR, 'capabilities.json'),
+      'utf8',
+    );
     const meta = JSON.parse(capability);
     assert.equal(meta.name, 'primmel');
     assert.equal(meta.version, '1.0');
     assert.equal(meta.namespace, 'urn:primmel:vocab:');
-    assert.equal(meta.enclosing ?? meta.evaluator.foreign, 'delegate-or-refuse');
+    assert.equal(
+      meta.enclosing ?? meta.evaluator.foreign,
+      'delegate-or-refuse',
+    );
   });
 });
 
@@ -163,7 +184,10 @@ describe('canonical LML load/dump', () => {
 
   it('loadWithIssues reports no profile errors on a valid canonical document', () => {
     const { issues } = loadWithIssues(readFix('base.lml'));
-    assert.deepEqual(issues.filter(i => i.severity === 'error'), []);
+    assert.deepEqual(
+      issues.filter(i => i.severity === 'error'),
+      [],
+    );
   });
 
   it('a legacy Standard migrates to canonical via dumpCanonical and round-trips', () => {
@@ -207,7 +231,10 @@ describe('profile diagnostics (PRFL)', () => {
   it('PRFL-012 profile-manifest-malformed', () => {
     const doc = parseLml(readFix('malformed-manifest.lml'));
     const diags = validateLmlDocument(doc).filter(d => d.code === 'PRFL-012');
-    assert.ok(diags.length >= 4, 'missing required manifest attributes are reported');
+    assert.ok(
+      diags.length >= 4,
+      'missing required manifest attributes are reported',
+    );
   });
 
   it('PRFL-008 legacy-surface-retired when opt-in retirement is set', () => {
@@ -256,7 +283,10 @@ describe('foreign-profile preservation', () => {
 
 describe('structured expressions and quantities', () => {
   it('expression source is verbatim and the body is consistent', () => {
-    const inst = expressionFromSource('abs(served_temp - reference_temp)', 'ocl');
+    const inst = expressionFromSource(
+      'abs(served_temp - reference_temp)',
+      'ocl',
+    );
     assert.equal(expressionSource(inst), 'abs(served_temp - reference_temp)');
     assert.ok(expressionStructureConsistent(inst));
     const body = inst.attributes.find(a => a.key === 'body')?.value;
@@ -265,11 +295,18 @@ describe('structured expressions and quantities', () => {
 
   it('closes the dialect vocabulary and parses the expression fixture', () => {
     const doc = parseLml(readFix('expression.lml'));
-    assert.equal(validateLmlDocument(doc).filter(d => d.severity === 'error').length, 0);
+    assert.equal(
+      validateLmlDocument(doc).filter(d => d.severity === 'error').length,
+      0,
+    );
     const text = formatLmlDocument(doc);
     assert.match(text, /source = "abs\(served_temp - reference_temp\)"/);
     assert.match(text, /dialect = "ocl"/);
-    assert.match(text, /value = "2\.10"/, 'decimal literal precision preserved');
+    assert.match(
+      text,
+      /value = "2\.10"/,
+      'decimal literal precision preserved',
+    );
   });
 
   it('PRFL-010 rejects a dialect outside the closed enum', () => {
@@ -363,7 +400,10 @@ enum Color { Red { definition { The red. } } Blue { } }`,
   it('canonical output never carries a legacy keyword', () => {
     const lml = legacySourceToLml(legacySamples[1]![1]);
     const doc = parseLml(lml);
-    assert.deepEqual(doc.diagnostics.filter(d => d.code === 'PRFL-004'), []);
+    assert.deepEqual(
+      doc.diagnostics.filter(d => d.code === 'PRFL-004'),
+      [],
+    );
     assert.ok(doc.instances.some(i => i.type === 'primmel::Requirement'));
   });
 });
@@ -418,7 +458,10 @@ describe('canonical LML packages, loader and fmt/migrate', () => {
   it('fmtPackage reports a canonical .lml package unchanged (fixed point)', () => {
     const dir = makeCanonicalPackage();
     const r = fmtPackage(dir, true);
-    assert.equal(r.files.every(f => f.status === 'unchanged'), true);
+    assert.equal(
+      r.files.every(f => f.status === 'unchanged'),
+      true,
+    );
     assert.equal(r.written, 0);
   });
 
@@ -428,7 +471,10 @@ describe('canonical LML packages, loader and fmt/migrate', () => {
     assert.ok(res.migrated > 0);
     assert.ok(res.files.some(f => f.status === 'migrated'));
     assert.ok(existsSync(join(dir, 'model', 'base.lml')));
-    assert.ok(existsSync(join(dir, 'model', 'base.prl')), 'legacy source is not deleted');
+    assert.ok(
+      existsSync(join(dir, 'model', 'base.prl')),
+      'legacy source is not deleted',
+    );
     const canonical = readFileSync(join(dir, 'model', 'base.lml'), 'utf8');
     assert.match(canonical, /^lml "1\.0"/);
     assert.match(canonical, /primmel::Symbol/);
@@ -436,7 +482,9 @@ describe('canonical LML packages, loader and fmt/migrate', () => {
     const std = loadPackage(dir);
     assert.equal(std.symbols.length, 1);
     // migrating again is idempotent on the canonical file
-    const fileRes = migrateFile(join(dir, 'model', 'base.lml'), { write: true });
+    const fileRes = migrateFile(join(dir, 'model', 'base.lml'), {
+      write: true,
+    });
     assert.equal(fileRes.status, 'already-canonical');
   });
 
@@ -454,7 +502,10 @@ describe('canonical LML packages, loader and fmt/migrate', () => {
     const doc = parseLml(readFileSync(join(dir, 'package.primmel'), 'utf8'), {
       file: 'package.primmel',
     });
-    assert.equal(validateLmlDocument(doc).filter(d => d.severity === 'error').length, 0);
+    assert.equal(
+      validateLmlDocument(doc).filter(d => d.severity === 'error').length,
+      0,
+    );
     const legacy = lmlDocumentToLegacy(doc);
     assert.match(legacy, /package \{/);
   });

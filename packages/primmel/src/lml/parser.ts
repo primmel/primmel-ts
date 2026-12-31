@@ -149,13 +149,7 @@ function tokenize(src: string): { tokens: Tok[]; lines: LineIndex } {
     const start = i;
     while (i < src.length) {
       const c = src[i]!;
-      if (
-        c === ' ' ||
-        c === '\t' ||
-        c === '\n' ||
-        c === '\r' ||
-        PUNCT.has(c)
-      ) {
+      if (c === ' ' || c === '\t' || c === '\n' || c === '\r' || PUNCT.has(c)) {
         break;
       }
       if (c === '/' && (src[i + 1] === '/' || src[i + 1] === '*')) {
@@ -528,7 +522,10 @@ class LmlParser {
         this.skipNewlines();
         const t2 = this.peek();
         if (!t2) {
-          throw new LmlParseError('unterminated namespace block', this.span(open));
+          throw new LmlParseError(
+            'unterminated namespace block',
+            this.span(open),
+          );
         }
         if (t2.type === 'punct' && t2.value === '}') {
           this.next();
@@ -600,7 +597,6 @@ class LmlParser {
   private parseGenericTopLevel(): LmlTopLevelGeneric {
     const kw = this.next()!;
     // collect header tokens until `{` or newline or end
-    const startPos = this.pos;
     let openTok: Tok | undefined;
     let lastTok = kw;
     let lineEnd = kw.end;
@@ -633,7 +629,10 @@ class LmlParser {
         this.rawBetween(kw.start, lineEnd || kw.end),
       );
       // consume to newline
-      while (this.tokens[this.pos] && this.tokens[this.pos]!.type !== 'newline') {
+      while (
+        this.tokens[this.pos] &&
+        this.tokens[this.pos]!.type !== 'newline'
+      ) {
         this.pos++;
       }
       return {
@@ -646,7 +645,9 @@ class LmlParser {
     }
     // consume `{`
     this.pos++;
-    const headerText = normalizeLmlLine(this.rawBetween(kw.start, openTok.start));
+    const headerText = normalizeLmlLine(
+      this.rawBetween(kw.start, openTok.start),
+    );
     const members = this.parseGenericMembers();
     const endOffset = this.lastTok().end;
     return {
@@ -766,7 +767,10 @@ class LmlParser {
       this.skipNewlines();
       const cur = this.peek();
       if (!cur) {
-        throw new LmlParseError('unterminated instances block', this.span(open));
+        throw new LmlParseError(
+          'unterminated instances block',
+          this.span(open),
+        );
       }
       if (cur.type === 'punct' && cur.value === '}') {
         this.next();
@@ -964,10 +968,7 @@ class LmlParser {
       if (!hasEquals) {
         this.skipNewlinesIfBlockValue();
       }
-      if (
-        (key === 'definition' || key === 'template') &&
-        this.atPunct('{')
-      ) {
+      if ((key === 'definition' || key === 'template') && this.atPunct('{')) {
         const blockOpen = this.next()!;
         const text = this.readBlockText(blockOpen);
         attrs.push({
@@ -1151,7 +1152,10 @@ class LmlParser {
             span: this.span(t, this.lastTok().end),
           };
         }
-        return { kind: 'reference', value: t.value.replace(/^ref(erence)?:/, '') };
+        return {
+          kind: 'reference',
+          value: t.value.replace(/^ref(erence)?:/, ''),
+        };
       }
       if (t.value === 'true' || t.value === 'false') {
         this.next();
@@ -1255,7 +1259,7 @@ class LmlParser {
           continue;
         }
         const keyTok = this.next()!;
-        let key = keyTok.value;
+        const key = keyTok.value;
         // colon may be glued before/after separator
         const sep = this.peek();
         if (sep?.type === 'punct' && sep.value === '=') {
@@ -1382,7 +1386,10 @@ class LmlParser {
       while (
         this.pos < this.tokens.length &&
         this.tokens[this.pos]!.type !== 'newline' &&
-        !(this.tokens[this.pos]!.type === 'punct' && this.tokens[this.pos]!.value === '}')
+        !(
+          this.tokens[this.pos]!.type === 'punct' &&
+          this.tokens[this.pos]!.value === '}'
+        )
       ) {
         this.pos++;
         last = this.tokens[this.pos - 1]!;
@@ -1416,7 +1423,10 @@ class LmlParser {
     while (
       this.pos < this.tokens.length &&
       this.tokens[this.pos]!.type !== 'newline' &&
-      !(this.tokens[this.pos]!.type === 'punct' && this.tokens[this.pos]!.value === '}')
+      !(
+        this.tokens[this.pos]!.type === 'punct' &&
+        this.tokens[this.pos]!.value === '}'
+      )
     ) {
       this.pos++;
     }

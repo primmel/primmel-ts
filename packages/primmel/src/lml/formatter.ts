@@ -104,8 +104,7 @@ export function formatLmlValue(
         return '{}';
       }
       const rendered = entries.map(
-        e =>
-          `${quoteLmlValue(e.key)}: ${formatLmlValue(e.value, level, unit)}`,
+        e => `${quoteLmlValue(e.key)}: ${formatLmlValue(e.value, level, unit)}`,
       );
       const inline = `{ ${rendered.join(', ')} }`;
       if (inline.length <= 80 && !inline.includes('\n')) {
@@ -194,11 +193,17 @@ function isSimpleInstance(inst: LmlInstance): boolean {
     return false;
   }
   for (const a of attrs) {
-    if (a.value.kind === 'instance' || a.value.kind === 'list' || a.value.kind === 'map' || a.value.kind === 'block') {
+    if (
+      a.value.kind === 'instance' ||
+      a.value.kind === 'list' ||
+      a.value.kind === 'map' ||
+      a.value.kind === 'block'
+    ) {
       return false;
     }
   }
-  const rendered = renderInstanceHeader(inst) + ' { ' + renderAttrsInline(inst, 0) + ' }';
+  const rendered =
+    renderInstanceHeader(inst) + ' { ' + renderAttrsInline(inst, 0) + ' }';
   return rendered.length <= 100;
 }
 
@@ -344,7 +349,11 @@ function writeAttribute(w: Writer, a: LmlAttribute): void {
   if (a.value.kind === 'list') {
     const items = a.value.items ?? [];
     const hasComplex = items.some(
-      i => i.kind === 'instance' || i.kind === 'list' || i.kind === 'map' || i.kind === 'block',
+      i =>
+        i.kind === 'instance' ||
+        i.kind === 'list' ||
+        i.kind === 'map' ||
+        i.kind === 'block',
     );
     if (!hasComplex) {
       w.line(`${key} = ${formatLmlValue(a.value, w.indent)}`);
@@ -400,7 +409,11 @@ function writeGenericMember(w: Writer, m: LmlGenericMember): void {
     return;
   }
   if (m.kind === 'definition') {
-    if (m.text === 'definition' || m.text === 'template' || m.text === undefined) {
+    if (
+      m.text === 'definition' ||
+      m.text === 'template' ||
+      m.text === undefined
+    ) {
       // block form
       const kw = m.keyword ?? 'definition';
       const text = m.definition ?? '';
@@ -445,7 +458,9 @@ function writeGenericMember(w: Writer, m: LmlGenericMember): void {
 }
 
 function writeModelBlock(w: Writer, model: LmlModelBlock): void {
-  const version = model.version ? ` version ${quoteLmlValue(model.version)}` : '';
+  const version = model.version
+    ? ` version ${quoteLmlValue(model.version)}`
+    : '';
   w.line(`models ${quoteLmlName(model.name)}${version} {`);
   w.indent += 1;
   for (let i = 0; i < model.members.length; i++) {
@@ -520,8 +535,16 @@ export function formatLmlDocument(doc: LmlDocument): string {
   if (doc.namespaces.length > 0) {
     const ns = [...doc.namespaces];
     ns.sort((a, b) => {
-      const ap = a.name === PRIMMEL_NAMESPACE_PREFIX || a.prefix === PRIMMEL_NAMESPACE_PREFIX ? 0 : 1;
-      const bp = b.name === PRIMMEL_NAMESPACE_PREFIX || b.prefix === PRIMMEL_NAMESPACE_PREFIX ? 0 : 1;
+      const ap =
+        a.name === PRIMMEL_NAMESPACE_PREFIX ||
+        a.prefix === PRIMMEL_NAMESPACE_PREFIX
+          ? 0
+          : 1;
+      const bp =
+        b.name === PRIMMEL_NAMESPACE_PREFIX ||
+        b.prefix === PRIMMEL_NAMESPACE_PREFIX
+          ? 0
+          : 1;
       return ap - bp;
     });
     blocks.push(() => {

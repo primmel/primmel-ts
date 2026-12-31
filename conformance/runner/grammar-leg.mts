@@ -99,19 +99,30 @@ if (!parsanolTs) {
 
 const runtimePath = join(parsanolTs, 'dist', 'runtime.js');
 if (!existsSync(runtimePath)) {
-  die(`no runtime at ${runtimePath} — run "yarn build" (or tsc) in the parsanol-ts checkout`);
+  die(
+    `no runtime at ${runtimePath} — run "yarn build" (or tsc) in the parsanol-ts checkout`,
+  );
 }
 const artifactPath = join(REPO_ROOT, 'grammar', 'artifacts', 'primmel.json');
 const lmlArtifactPath = join(REPO_ROOT, 'grammar', 'artifacts', 'lml.json');
 if (!existsSync(artifactPath)) {
-  die(`no grammar artifact at ${artifactPath} — compile grammar/primmel.parg with parsanol`);
+  die(
+    `no grammar artifact at ${artifactPath} — compile grammar/primmel.parg with parsanol`,
+  );
 }
 if (!existsSync(lmlArtifactPath)) {
-  die(`no canonical LML grammar artifact at ${lmlArtifactPath} — compile grammar/lml.parg with parsanol`);
+  die(
+    `no canonical LML grammar artifact at ${lmlArtifactPath} — compile grammar/lml.parg with parsanol`,
+  );
 }
 
 const { PargRuntime } = (await import(runtimePath)) as {
-  PargRuntime: { fromFile(path: string): { parseShape(src: string): unknown; runTests(): string[] } };
+  PargRuntime: {
+    fromFile(path: string): {
+      parseShape(src: string): unknown;
+      runTests(): string[];
+    };
+  };
 };
 
 // Construction throws when the artifact's checksum does not verify.
@@ -129,11 +140,15 @@ for (const [label, g] of [
 ] as const) {
   const selfTestFailures = g.runTests();
   if (selfTestFailures.length > 0) {
-    die(`the grammar's inline accept/reject tests fail (${label}): ${JSON.stringify(selfTestFailures)}`);
+    die(
+      `the grammar's inline accept/reject tests fail (${label}): ${JSON.stringify(selfTestFailures)}`,
+    );
   }
 }
 
-const manifest = JSON.parse(readFileSync(join(SUITE_DIR, 'corpus', 'cases.json'), 'utf8')) as {
+const manifest = JSON.parse(
+  readFileSync(join(SUITE_DIR, 'corpus', 'cases.json'), 'utf8'),
+) as {
   cases: SuiteCase[];
 };
 const allParse = manifest.cases.filter(c => c.kind === 'parse');
@@ -147,7 +162,9 @@ const register = JSON.parse(
 const skipReason = new Map<string, string>();
 for (const s of register.skips) {
   if (!caseIds.has(s.id)) {
-    die(`stale skip-register entry ${s.id}: no such parse case — the register only shrinks`);
+    die(
+      `stale skip-register entry ${s.id}: no such parse case — the register only shrinks`,
+    );
   }
   skipReason.set(s.id, s.reason);
 }
@@ -166,7 +183,8 @@ for (const c of cases) {
       /^\s*(?:\/\/[^\n]*|\/\*[\s\S]*?\*\/)\s*/gm,
       '',
     );
-    const canonical = /^lml\s+["']/.test(stripped) || /^namespace\s+primmel\b/.test(stripped);
+    const canonical =
+      /^lml\s+["']/.test(stripped) || /^namespace\s+primmel\b/.test(stripped);
     (canonical ? lmlGrammar : grammar).parseShape(source);
     accepted = true;
   } catch (e) {
@@ -194,7 +212,9 @@ for (const c of cases) {
 }
 for (const [id] of skipReason) {
   if (!cases.some(c => c.id === id)) {
-    die(`stale skip-register entry ${id}: no such parse case — the register only shrinks`);
+    die(
+      `stale skip-register entry ${id}: no such parse case — the register only shrinks`,
+    );
   }
 }
 
@@ -204,7 +224,9 @@ process.stdout.write(
     `${skipped - skippedStrict} register entries)\n`,
 );
 if (staleEntries.length > 0) {
-  process.stdout.write(`stale skip-register entries — delete them (the register only shrinks):\n`);
+  process.stdout.write(
+    `stale skip-register entries — delete them (the register only shrinks):\n`,
+  );
   process.stdout.write(staleEntries.join('\n') + '\n');
   process.exit(1);
 }

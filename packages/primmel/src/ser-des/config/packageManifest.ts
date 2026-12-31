@@ -317,10 +317,15 @@ export const parsePackage: Parser = function (data) {
   };
 };
 
-export function dumpPackage(m: PackageManifest, options: { format?: 'lml' | 'legacy' } = {}): string {
+export function dumpPackage(
+  m: PackageManifest,
+  options: { format?: 'lml' | 'legacy' } = {},
+): string {
   if (options.format === 'lml') {
     const doc = canonicalManifestDocs.get(m);
-    return doc ? formatLmlDocument(doc) : legacySourceToLml(dumpPackageLegacy(m));
+    return doc
+      ? formatLmlDocument(doc)
+      : legacySourceToLml(dumpPackageLegacy(m));
   }
   if (options.format !== 'legacy') {
     const doc = canonicalManifestDocs.get(m);

@@ -29,7 +29,6 @@ import {
   KEYWORD_TO_CLASS,
   LML_NATIVE_KEYWORDS,
   keywordForProfileClass,
-  profileClassForKeyword,
 } from './legacy-keywords';
 import {
   PRIMMEL_NAMESPACE_PREFIX,
@@ -38,7 +37,11 @@ import {
   PROFILE_CLASSES,
 } from './profile-model';
 import type { ProfileClassDef } from './profile-model';
-import { expressionFromSource, expressionSource, stripOclWrapper } from './expr';
+import {
+  expressionFromSource,
+  expressionSource,
+  stripOclWrapper,
+} from './expr';
 import { canonicalizeExpression } from '../expressions/index';
 
 const SPAN = { line: 1, column: 1, offset: 0 };
@@ -82,7 +85,10 @@ function isBlockToken(t: string): boolean {
   return t.startsWith('{') && t.endsWith('}');
 }
 
-function readBracketTokens(tokens: string[], i: number): { value: string; next: number } {
+function readBracketTokens(
+  tokens: string[],
+  i: number,
+): { value: string; next: number } {
   let value = tokens[i]!;
   let depth =
     (value.match(/\[/g) ?? []).length - (value.match(/\]/g) ?? []).length;
@@ -151,7 +157,13 @@ export function parseLegacyBlock(inner: string): LegacyNode[] {
       if (i < tokens.length && isBlockToken(tokens[i]!)) {
         block = parseLegacyBlock(unwrapBlock(tokens[i++]!));
       }
-      nodes.push({ key: 'corresponds', kind: 'corresponds', scheme, concept, block });
+      nodes.push({
+        key: 'corresponds',
+        kind: 'corresponds',
+        scheme,
+        concept,
+        block,
+      });
       continue;
     }
     if (key === 'trust_ref') {
@@ -176,8 +188,16 @@ export function parseLegacyBlock(inner: string): LegacyNode[] {
           break;
         }
       }
-      const block = i < tokens.length ? parseLegacyBlock(unwrapBlock(tokens[i++]!)) : undefined;
-      nodes.push({ key: 'attribute', value: headParts.join(' '), block, kind: 'field' });
+      const block =
+        i < tokens.length
+          ? parseLegacyBlock(unwrapBlock(tokens[i++]!))
+          : undefined;
+      nodes.push({
+        key: 'attribute',
+        value: headParts.join(' '),
+        block,
+        kind: 'field',
+      });
       continue;
     }
     const next = tokens[i]!;
@@ -340,7 +360,14 @@ function classDef(className: string): ProfileClassDef | undefined {
   return PROFILE_CLASSES[className];
 }
 
-const BASE_ATTRS = new Set(['id', 'label', 'definition', 'refs', 'span', 'extensions']);
+const BASE_ATTRS = new Set([
+  'id',
+  'label',
+  'definition',
+  'refs',
+  'span',
+  'extensions',
+]);
 
 function attrDeclared(className: string, attr: string): boolean {
   if (BASE_ATTRS.has(attr)) {
@@ -569,7 +596,11 @@ function mapLegacyAttrKey(className: string, key: string): string {
   return key;
 }
 
-function mapAttrToLegacyKey(className: string, attr: string, keyword: string): string {
+function mapAttrToLegacyKey(
+  className: string,
+  attr: string,
+  keyword: string,
+): string {
   if (attr === 'label') {
     return 'label';
   }
@@ -585,7 +616,12 @@ function mapAttrToLegacyKey(className: string, attr: string, keyword: string): s
   if (keyword === 'limit' && attr === 'guard') {
     return 'when';
   }
-  if (attr === 'discrepancy' && (keyword === 'requirement' || keyword === 'requirement_class' || keyword === 'limit')) {
+  if (
+    attr === 'discrepancy' &&
+    (keyword === 'requirement' ||
+      keyword === 'requirement_class' ||
+      keyword === 'limit')
+  ) {
     return 'source_discrepancy';
   }
   return attr;
@@ -659,7 +695,10 @@ function addAttr(
         existing.value.items.push(value);
       }
     } else if (value.kind === 'list') {
-      existing.value = { kind: 'list', items: [existing.value, ...(value.items ?? [])] };
+      existing.value = {
+        kind: 'list',
+        items: [existing.value, ...(value.items ?? [])],
+      };
     } else {
       existing.value = { kind: 'list', items: [existing.value, value] };
     }
@@ -688,7 +727,9 @@ function makeArgBindings(node: LegacyNode): LmlValue {
   const items: LmlValue[] = [];
   const entries = node.args ?? [];
   for (const a of entries) {
-    const kind = a.source.includes(':') ? a.source.slice(0, a.source.indexOf(':')) : '';
+    const kind = a.source.includes(':')
+      ? a.source.slice(0, a.source.indexOf(':'))
+      : '';
     const pairs: Array<[string, LmlValue]> = [
       ['name', { kind: 'string', value: a.name }],
       ['source', { kind: 'string', value: a.source }],
@@ -738,7 +779,10 @@ function genericNodeValue(node: LegacyNode): LmlValue {
     const entries: Array<{ key: string; value: LmlValue }> = [];
     for (const child of node.block) {
       if (child.kind === 'ref') {
-        entries.push({ key: 'ref', value: { kind: 'instance', instance: makeRefInstance(child) } });
+        entries.push({
+          key: 'ref',
+          value: { kind: 'instance', instance: makeRefInstance(child) },
+        });
         continue;
       }
       entries.push({
@@ -750,10 +794,16 @@ function genericNodeValue(node: LegacyNode): LmlValue {
       entries.unshift({ key: '#head', value: scalarFromToken(node.value) });
     }
     if (node.id !== undefined) {
-      entries.unshift({ key: '#id', value: { kind: 'string', value: node.id } });
+      entries.unshift({
+        key: '#id',
+        value: { kind: 'string', value: node.id },
+      });
     }
     if (node.type !== undefined) {
-      entries.unshift({ key: '#type', value: { kind: 'string', value: node.type } });
+      entries.unshift({
+        key: '#type',
+        value: { kind: 'string', value: node.type },
+      });
     }
     return { kind: 'map', entries };
   }
@@ -761,7 +811,10 @@ function genericNodeValue(node: LegacyNode): LmlValue {
 }
 
 /** Render the body of a legacy block from a canonical map value. */
-function renderMapBody(entries: Array<{ key: string; value: LmlValue }>, indent: string): string {
+function renderMapBody(
+  entries: Array<{ key: string; value: LmlValue }>,
+  indent: string,
+): string {
   const parts: string[] = [];
   for (const e of entries) {
     if (e.key.startsWith('#')) {
@@ -772,12 +825,16 @@ function renderMapBody(entries: Array<{ key: string; value: LmlValue }>, indent:
       const body = renderMapBody(e.value.entries ?? [], indent);
       parts.push(`${e.key}${head ? ' ' + head : ''} { ${body} }`);
     } else if (e.value.kind === 'list') {
-      parts.push(`${e.key} { ${(e.value.items ?? []).map(i => legacyValue(i, indent)).join(' ')} }`);
+      parts.push(
+        `${e.key} { ${(e.value.items ?? []).map(i => legacyValue(i, indent)).join(' ')} }`,
+      );
     } else if (e.value.kind === 'instance' && e.value.instance) {
       if (e.value.instance.type === 'primmel::Ref' && e.key === 'ref') {
         parts.push(...renderRefs([e.value]));
       } else {
-        parts.push(`${e.key} ${renderLegacyInstanceBlock(e.value.instance, indent)}`);
+        parts.push(
+          `${e.key} ${renderLegacyInstanceBlock(e.value.instance, indent)}`,
+        );
       }
     } else if (e.value.kind === 'block') {
       parts.push(`${e.key} { ${e.value.text ?? ''} }`);
@@ -820,7 +877,11 @@ function nodeToProfileInstance(
     }
   }
   if (node.type !== undefined && attrDeclared(className, 'type')) {
-    col.attrs.push({ key: 'type', value: { kind: 'string', value: node.type }, span: SPAN });
+    col.attrs.push({
+      key: 'type',
+      value: { kind: 'string', value: node.type },
+      span: SPAN,
+    });
   }
   if (col.refs.length > 0) {
     col.attrs.push({
@@ -870,7 +931,10 @@ function collectLegacyNodes(
         ['concept', { kind: 'string', value: node.concept ?? '' }],
       ];
       if (node.block && node.block.length > 0) {
-        pairs.push(['projection', genericNodeValue({ key: 'projection', block: node.block })]);
+        pairs.push([
+          'projection',
+          genericNodeValue({ key: 'projection', block: node.block }),
+        ]);
       }
       const inst: LmlInstance = {
         type: 'primmel::Correspondence',
@@ -944,8 +1008,15 @@ function collectLegacyNodes(
       const spec = REPEATED_NESTED[key]!;
       if (attrDeclared(className, spec.attr)) {
         const inst = nodeToProfileInstance(spec.cls, node, key);
-        if (node.id !== undefined && !inst.attributes.some(a => a.key === 'id')) {
-          inst.attributes.unshift({ key: 'id', value: { kind: 'string', value: node.id }, span: SPAN });
+        if (
+          node.id !== undefined &&
+          !inst.attributes.some(a => a.key === 'id')
+        ) {
+          inst.attributes.unshift({
+            key: 'id',
+            value: { kind: 'string', value: node.id },
+            span: SPAN,
+          });
         }
         addAttr(col, className, spec.attr, {
           kind: 'list',
@@ -978,9 +1049,16 @@ function collectLegacyNodes(
     if (key === 'field' && node.block) {
       const inst = nodeToProfileInstance('Field', node, 'field');
       if (node.id) {
-        inst.attributes.unshift({ key: 'id', value: { kind: 'string', value: node.id }, span: SPAN });
+        inst.attributes.unshift({
+          key: 'id',
+          value: { kind: 'string', value: node.id },
+          span: SPAN,
+        });
       }
-      addAttr(col, className, 'fields', { kind: 'list', items: [{ kind: 'instance', instance: inst }] });
+      addAttr(col, className, 'fields', {
+        kind: 'list',
+        items: [{ kind: 'instance', instance: inst }],
+      });
       continue;
     }
     if (key === 'parameter' && node.block) {
@@ -999,7 +1077,10 @@ function collectLegacyNodes(
           span: SPAN,
         });
       }
-      addAttr(col, className, 'parameters', { kind: 'list', items: [{ kind: 'instance', instance: inst }] });
+      addAttr(col, className, 'parameters', {
+        kind: 'list',
+        items: [{ kind: 'instance', instance: inst }],
+      });
       continue;
     }
     if (key === 'parameters' && node.block) {
@@ -1038,7 +1119,10 @@ function collectLegacyNodes(
           span: SPAN,
         });
       }
-      addAttr(col, className, 'checks', { kind: 'list', items: [{ kind: 'instance', instance: inst }] });
+      addAttr(col, className, 'checks', {
+        kind: 'list',
+        items: [{ kind: 'instance', instance: inst }],
+      });
       continue;
     }
     // expression carriers
@@ -1063,7 +1147,16 @@ function collectLegacyNodes(
       addAttr(col, className, attr, { kind: 'instance', instance: expr });
       continue;
     }
-    if (node.block && EXPRESSION_KEYS.has(key) && (className === 'Limit' || className === 'Verdict' || className === 'Check' || className === 'Measurement' || className === 'Constraint' || className === 'Precondition')) {
+    if (
+      node.block &&
+      EXPRESSION_KEYS.has(key) &&
+      (className === 'Limit' ||
+        className === 'Verdict' ||
+        className === 'Check' ||
+        className === 'Measurement' ||
+        className === 'Constraint' ||
+        className === 'Precondition')
+    ) {
       // `expression { … }` inline block parsed as block node
       const inner = node.rawBlock ?? '';
       const expr = expressionFromSource(inner.trim(), 'ocl');
@@ -1071,7 +1164,11 @@ function collectLegacyNodes(
       continue;
     }
     // quantity spec blocks: `quantity { kind … unit … }`
-    if (key === 'quantity' && node.block && (className === 'Limit' || className === 'Verdict')) {
+    if (
+      key === 'quantity' &&
+      node.block &&
+      (className === 'Limit' || className === 'Verdict')
+    ) {
       const inst = nodeToProfileInstance('QuantitySpec', node, 'quantity');
       addAttr(col, className, 'quantity', { kind: 'instance', instance: inst });
       continue;
@@ -1079,18 +1176,35 @@ function collectLegacyNodes(
     // nested known classes
     if (node.block) {
       if (key === 'acceptance') {
-        const inst = nodeToProfileInstance('AcceptanceDecision', node, 'acceptance');
-        addAttr(col, className, 'acceptance', { kind: 'instance', instance: inst });
+        const inst = nodeToProfileInstance(
+          'AcceptanceDecision',
+          node,
+          'acceptance',
+        );
+        addAttr(col, className, 'acceptance', {
+          kind: 'instance',
+          instance: inst,
+        });
         continue;
       }
       if (key === 'accepts' || key === 'acceptance_accepts') {
         const inst = nodeToProfileInstance('VerdictBinding', node, 'accepts');
-        addAttr(col, className, 'accepts', { kind: 'instance', instance: inst });
+        addAttr(col, className, 'accepts', {
+          kind: 'instance',
+          instance: inst,
+        });
         continue;
       }
       if (key === 'verification') {
-        const inst = nodeToProfileInstance('Verification', node, 'verification');
-        addAttr(col, className, 'verification', { kind: 'instance', instance: inst });
+        const inst = nodeToProfileInstance(
+          'Verification',
+          node,
+          'verification',
+        );
+        addAttr(col, className, 'verification', {
+          kind: 'instance',
+          instance: inst,
+        });
         continue;
       }
       if (key === 'run') {
@@ -1135,8 +1249,12 @@ function collectLegacyNodes(
       value = scalarFromToken(node.value);
     }
     // prose facets become block text (definition) rather than quoted text
-    if (node.block === undefined && PROSE_KEYS.has(key) && attr === 'definition') {
-      const v = value.kind === 'string' ? value.value ?? '' : '';
+    if (
+      node.block === undefined &&
+      PROSE_KEYS.has(key) &&
+      attr === 'definition'
+    ) {
+      const v = value.kind === 'string' ? (value.value ?? '') : '';
       value = v.length > 0 ? { kind: 'block', text: v } : value;
     }
     if (attrDeclared(className, attr)) {
@@ -1184,7 +1302,9 @@ function parseLegacyClassBody(body: string): LmlGenericMember[] {
         const m = /^attribute\s+(.+?)\s*,\s*(.+)$/.exec(basic);
         const name = m ? m[1]!.trim() : basic.slice('attribute '.length).trim();
         const type = m ? m[2]!.trim() : '';
-        const header = type ? `attribute ${name}, ${type}` : `attribute ${name}`;
+        const header = type
+          ? `attribute ${name}, ${type}`
+          : `attribute ${name}`;
         const inner: LmlGenericMember[] = [];
         if (details) {
           for (const f of parseLegacyBlock(details)) {
@@ -1235,14 +1355,31 @@ function parseLegacyClassBody(body: string): LmlGenericMember[] {
         return;
       }
       // legacy `name: type [cardinality] { facets }` attribute form
-      const legacyAttr = /^([A-Za-z_][\w.-]*)\s*:\s*(.+?)\s*(\[[^\]]+\])?\s*$/.exec(basic);
-      if (legacyAttr && !['ref', 'store', 'indexes', 'helper', 'overlay', 'extends', 'description'].includes(legacyAttr[1]!)) {
+      const legacyAttr =
+        /^([A-Za-z_][\w.-]*)\s*:\s*(.+?)\s*(\[[^\]]+\])?\s*$/.exec(basic);
+      if (
+        legacyAttr &&
+        ![
+          'ref',
+          'store',
+          'indexes',
+          'helper',
+          'overlay',
+          'extends',
+          'description',
+        ].includes(legacyAttr[1]!)
+      ) {
         const name = legacyAttr[1]!;
         const type = legacyAttr[2]!.trim();
         const card = legacyAttr[3]?.slice(1, -1);
         const inner: LmlGenericMember[] = [];
         if (card) {
-          inner.push({ kind: 'line', text: `cardinality ${card}`, keyword: 'cardinality', span: SPAN });
+          inner.push({
+            kind: 'line',
+            text: `cardinality ${card}`,
+            keyword: 'cardinality',
+            span: SPAN,
+          });
         }
         if (details) {
           for (const f of parseLegacyBlock(details)) {
@@ -1269,14 +1406,26 @@ function parseLegacyClassBody(body: string): LmlGenericMember[] {
                 span: SPAN,
               });
             } else if (f.value !== undefined) {
-              inner.push({ kind: 'line', text: `${f.key} ${f.value}`, keyword: f.key, span: SPAN });
+              inner.push({
+                kind: 'line',
+                text: `${f.key} ${f.value}`,
+                keyword: f.key,
+                span: SPAN,
+              });
             }
           }
         }
         const header = `attribute ${name}, ${type}`;
         members.push(
           inner.length > 0
-            ? { kind: 'block', header, text: header, keyword: 'attribute', members: inner, span: SPAN }
+            ? {
+                kind: 'block',
+                header,
+                text: header,
+                keyword: 'attribute',
+                members: inner,
+                span: SPAN,
+              }
             : { kind: 'line', text: header, keyword: 'attribute', span: SPAN },
         );
         return;
@@ -1309,19 +1458,23 @@ function parseLegacyClassBody(body: string): LmlGenericMember[] {
           keyword: basic.split(/\s+/)[0] ?? basic,
           members: inner.map(n => ({
             kind: 'line' as const,
-            text:
-              n.block
-                ? `${n.key} { ${n.rawBlock ?? ''} }`
-                : n.value !== undefined
-                  ? `${n.key} ${n.value}`
-                  : n.key,
+            text: n.block
+              ? `${n.key} { ${n.rawBlock ?? ''} }`
+              : n.value !== undefined
+                ? `${n.key} ${n.value}`
+                : n.key,
             keyword: n.key,
             span: SPAN,
           })),
           span: SPAN,
         });
       } else {
-        members.push({ kind: 'line', text: basic, keyword: basic.split(/\s+/)[0] ?? basic, span: SPAN });
+        members.push({
+          kind: 'line',
+          text: basic,
+          keyword: basic.split(/\s+/)[0] ?? basic,
+          span: SPAN,
+        });
       }
     },
     { construct: 'class', id: '' },
@@ -1399,7 +1552,9 @@ function metadataNodesToAttrs(nodes: LegacyNode[]): LmlAttribute[] {
         lit = { kind: 'string', value: `primmel/${m[1]}` };
       } else {
         const m2 = /^(primmel)\/(.+)$/.exec(value.value ?? '');
-        lit = m2 ? value : { kind: 'string', value: value.value ?? 'primmel/1.0' };
+        lit = m2
+          ? value
+          : { kind: 'string', value: value.value ?? 'primmel/1.0' };
       }
     }
     out.push({ key, value: lit, span: SPAN });
@@ -1427,7 +1582,9 @@ function packageNodesToAttrs(nodes: LegacyNode[]): LmlAttribute[] {
       const rawTokens = tokenize(node.rawBlock ?? '');
       for (const tok of rawTokens) {
         const raw = stripWrapping(tok);
-        if (raw === '') continue;
+        if (raw === '') {
+          continue;
+        }
         const parts = raw.split('@');
         const pairs: Array<[string, LmlValue]> = [
           ['id', { kind: 'string', value: parts[0] ?? '' }],
@@ -1439,19 +1596,28 @@ function packageNodesToAttrs(nodes: LegacyNode[]): LmlAttribute[] {
           kind: 'instance',
           instance: {
             type: 'primmel::Use',
-            attributes: pairs.map(([k, v]) => ({ key: k, value: v, span: SPAN })),
+            attributes: pairs.map(([k, v]) => ({
+              key: k,
+              value: v,
+              span: SPAN,
+            })),
             span: SPAN,
           },
         });
       }
-      out.push({ key: 'uses', value: { kind: 'list', items: uses }, span: SPAN });
+      out.push({
+        key: 'uses',
+        value: { kind: 'list', items: uses },
+        span: SPAN,
+      });
       continue;
     }
     if (node.key === 'editions' && node.block) {
       const tokens = tokenize(node.rawBlock ?? '');
-      const items: LmlValue[] = tokens.map(t =>
-        ({ kind: 'string', value: stripWrapping(t) }),
-      );
+      const items: LmlValue[] = tokens.map(t => ({
+        kind: 'string',
+        value: stripWrapping(t),
+      }));
       out.push({ key: 'editions', value: { kind: 'list', items }, span: SPAN });
       continue;
     }
@@ -1495,13 +1661,25 @@ function buildPackageInstance(state: BuildState): LmlInstance | null {
     attrs.push(a);
   }
   if (!attrs.some(a => a.key === 'profile')) {
-    attrs.push({ key: 'profile', value: { kind: 'string', value: PRIMMEL_PROFILE_ID }, span: SPAN });
+    attrs.push({
+      key: 'profile',
+      value: { kind: 'string', value: PRIMMEL_PROFILE_ID },
+      span: SPAN,
+    });
   }
   if (!attrs.some(a => a.key === 'language')) {
-    attrs.push({ key: 'language', value: { kind: 'string', value: '1.0' }, span: SPAN });
+    attrs.push({
+      key: 'language',
+      value: { kind: 'string', value: '1.0' },
+      span: SPAN,
+    });
   }
   if (state.version && !attrs.some(a => a.key === 'version')) {
-    attrs.push({ key: 'version', value: { kind: 'string', value: state.version }, span: SPAN });
+    attrs.push({
+      key: 'version',
+      value: { kind: 'string', value: state.version },
+      span: SPAN,
+    });
   }
   if (attrs.length === 0 && !state.root && !state.packageId) {
     return null;
@@ -1615,12 +1793,15 @@ export function legacySourceToLmlDocument(source: string): {
       });
       continue;
     }
-    if (kw === 'namespace') continue;
+    if (kw === 'namespace') {
+      continue;
+    }
     if (kw === 'instance') {
       const nodes = parseLegacyBlock(unwrapBlock(decl.payload));
       const inst = legacyInstanceToLml(decl.id ?? '', nodes);
       state.instances.push(inst);
-      state.report.carriers['instance'] = (state.report.carriers['instance'] ?? 0) + 1;
+      state.report.carriers['instance'] =
+        (state.report.carriers['instance'] ?? 0) + 1;
       continue;
     }
     if (LML_NATIVE_KEYWORDS.has(kw)) {
@@ -1628,7 +1809,10 @@ export function legacySourceToLmlDocument(source: string): {
     }
     const cls = KEYWORD_TO_CLASS[kw];
     if (!cls) {
-      state.report.unmapped.push({ keyword: kw, reason: 'no profile class mapping' });
+      state.report.unmapped.push({
+        keyword: kw,
+        reason: 'no profile class mapping',
+      });
       continue;
     }
     const nodes = parseLegacyBlock(unwrapBlock(decl.payload));
@@ -1647,7 +1831,11 @@ export function legacySourceToLmlDocument(source: string): {
       name,
       type: 'primmel::DataClass',
       attributes: [
-        { key: 'registerable', value: { kind: 'boolean', boolean: true }, span: SPAN },
+        {
+          key: 'registerable',
+          value: { kind: 'boolean', boolean: true },
+          span: SPAN,
+        },
       ],
       span: SPAN,
     });
@@ -1683,7 +1871,9 @@ export function legacySourceToLmlDocument(source: string): {
           span: SPAN,
         },
         ...state.namespaces.filter(
-          n => n.name !== PRIMMEL_NAMESPACE_PREFIX && n.prefix !== PRIMMEL_NAMESPACE_PREFIX,
+          n =>
+            n.name !== PRIMMEL_NAMESPACE_PREFIX &&
+            n.prefix !== PRIMMEL_NAMESPACE_PREFIX,
         ),
       ]
     : [];
@@ -1733,13 +1923,19 @@ function legacyInstanceToLml(id: string, nodes: LegacyNode[]): LmlInstance {
   const attrs: LmlAttribute[] = [];
   for (const node of nodes) {
     if (node.key === 'of') {
-      type = node.value?.startsWith('"') ? stripWrapping(node.value) : node.value ?? '';
+      type = node.value?.startsWith('"')
+        ? stripWrapping(node.value)
+        : (node.value ?? '');
       continue;
     }
     if (node.block) {
       attrs.push({ key: node.key, value: genericNodeValue(node), span: SPAN });
     } else {
-      attrs.push({ key: node.key, value: scalarFromToken(node.value), span: SPAN });
+      attrs.push({
+        key: node.key,
+        value: scalarFromToken(node.value),
+        span: SPAN,
+      });
     }
   }
   return { name: id, type: type || 'Object', attributes: attrs, span: SPAN };
@@ -1757,7 +1953,7 @@ function legacyQuote(s: string): string {
 }
 
 function legacyScalarToken(s: string): string {
-  if (/^[A-Za-z0-9_./:#@+\-]+$/.test(s) && !s.startsWith('#')) {
+  if (/^[A-Za-z0-9_./:#@+-]+$/.test(s) && !s.startsWith('#')) {
     return s;
   }
   return legacyQuote(s);
@@ -1791,7 +1987,9 @@ function legacyValue(value: LmlValue, indent: string): string {
       return '{ ' + items.join(' ') + ' }';
     }
     case 'instance':
-      return value.instance ? renderLegacyInstanceBlock(value.instance, indent) : '';
+      return value.instance
+        ? renderLegacyInstanceBlock(value.instance, indent)
+        : '';
   }
 }
 
@@ -1800,7 +1998,9 @@ function renderLegacyInstanceBlock(inst: LmlInstance, indent: string): string {
     ? inst.type.slice('primmel::'.length)
     : inst.type;
   const lines = renderLegacyAttrs(cls, inst.attributes, indent);
-  return '{\n' + lines.map(l => indent + '  ' + l).join('\n') + '\n' + indent + '}';
+  return (
+    '{\n' + lines.map(l => indent + '  ' + l).join('\n') + '\n' + indent + '}'
+  );
 }
 
 /** Render one canonical attribute as legacy facet line(s). */
@@ -1828,12 +2028,19 @@ function renderLegacyAttr(
   if (key === 'fields' && val.kind === 'list') {
     return renderListOfInstances(val.items ?? [], 'field', 'Field', indent);
   }
-  if (val.kind === 'list' && val.items && val.items.length > 0 && val.items.every(i => i.kind === 'instance')) {
+  if (
+    val.kind === 'list' &&
+    val.items &&
+    val.items.length > 0 &&
+    val.items.every(i => i.kind === 'instance')
+  ) {
     const rep = Object.entries(REPEATED_NESTED).find(
       ([, spec]) => spec.attr === key && true,
     );
     if (rep) {
-      const [facet, spec] = rep[1] ? [rep[0], rep[1]] : ['', { cls: key, attr: key }];
+      const [facet, spec] = rep[1]
+        ? [rep[0], rep[1]]
+        : ['', { cls: key, attr: key }];
       return renderListOfInstances(val.items, facet, spec.cls, indent);
     }
   }
@@ -1859,17 +2066,23 @@ function renderLegacyAttr(
     return [renderArgs(val.items ?? [])];
   }
   if (key === 'verification' && val.kind === 'instance' && val.instance) {
-    return [`verification { ${renderInlineAttrs('Verification', val.instance.attributes)} }`];
+    return [
+      `verification { ${renderInlineAttrs('Verification', val.instance.attributes)} }`,
+    ];
   }
   if (key === 'run' && val.kind === 'instance' && val.instance) {
     return renderRun(val.instance, indent);
   }
   if (key === 'discrepancy' && val.kind === 'instance' && val.instance) {
     const facet =
-      keyword === 'requirement' || keyword === 'requirement_class' || keyword === 'limit'
+      keyword === 'requirement' ||
+      keyword === 'requirement_class' ||
+      keyword === 'limit'
         ? 'source_discrepancy'
         : 'discrepancy';
-    return [`${facet} { ${renderInlineAttrs('Discrepancy', val.instance.attributes)} }`];
+    return [
+      `${facet} { ${renderInlineAttrs('Discrepancy', val.instance.attributes)} }`,
+    ];
   }
   if (key === 'type' && val.kind === 'string') {
     const t = val.value ?? '';
@@ -1881,12 +2094,23 @@ function renderLegacyAttr(
   if (key === 'correspondences' && val.kind === 'list') {
     return renderCorrespondences(val.items ?? []);
   }
-  if (key === 'coverage' && val.kind === 'instance' && val.instance?.type === 'primmel::CoverageFactor') {
+  if (
+    key === 'coverage' &&
+    val.kind === 'instance' &&
+    val.instance?.type === 'primmel::CoverageFactor'
+  ) {
     const k = val.instance.attributes.find(a => a.key === 'k')?.value;
-    return [`coverage k ${legacyValue(k ?? { kind: 'string', value: '' }, indent)}`];
+    return [
+      `coverage k ${legacyValue(k ?? { kind: 'string', value: '' }, indent)}`,
+    ];
   }
   if (key === 'components' && val.kind === 'list') {
-    return renderListOfInstances(val.items ?? [], 'component', 'BudgetComponent', indent);
+    return renderListOfInstances(
+      val.items ?? [],
+      'component',
+      'BudgetComponent',
+      indent,
+    );
   }
   if (key === 'label') {
     const facet = className === 'Role' ? 'name' : 'label';
@@ -1897,7 +2121,7 @@ function renderLegacyAttr(
   }
   if (key === 'definition') {
     if (val.kind === 'block' || val.kind === 'string') {
-      const text = val.kind === 'block' ? val.text ?? '' : val.value ?? '';
+      const text = val.kind === 'block' ? (val.text ?? '') : (val.value ?? '');
       const lines = [`definition {\n${indent}  ${text}\n${indent}}`];
       if (keyword === 'requirement') {
         lines.push(`statement {\n${indent}  ${text}\n${indent}}`);
@@ -1944,7 +2168,9 @@ function renderLegacyAttr(
       return [`quantity { ${renderQuantityValue(child)} }`];
     }
     if (child.type === 'primmel::Verification') {
-      return [`verification { ${renderInlineAttrs('Verification', child.attributes)} }`];
+      return [
+        `verification { ${renderInlineAttrs('Verification', child.attributes)} }`,
+      ];
     }
     const childCls = child.type.startsWith('primmel::')
       ? child.type.slice('primmel::'.length)
@@ -1959,7 +2185,11 @@ function renderLegacyAttr(
           ? 'when'
           : mapAttrToLegacyKey(className, key, keyword);
     return [
-      `${facet} {\n${renderLegacyAttrs(childCls, child.attributes, indent + '  ')
+      `${facet} {\n${renderLegacyAttrs(
+        childCls,
+        child.attributes,
+        indent + '  ',
+      )
         .map(l => indent + '  ' + l)
         .join('\n')}\n${indent}}`,
     ];
@@ -1976,13 +2206,22 @@ function renderLegacyAttr(
           const childCls = child.type.startsWith('primmel::')
             ? child.type.slice('primmel::'.length)
             : child.type;
-          out.push(...renderLegacyAttr(className, keyword, { key: facet, value: i, span: SPAN }, indent));
+          out.push(
+            ...renderLegacyAttr(
+              className,
+              keyword,
+              { key: facet, value: i, span: SPAN },
+              indent,
+            ),
+          );
           void childCls;
         }
       }
       return out;
     }
-    return [`${mapAttrToLegacyKey(className, key, keyword)} ${legacyValue(val, indent)}`];
+    return [
+      `${mapAttrToLegacyKey(className, key, keyword)} ${legacyValue(val, indent)}`,
+    ];
   }
   if (val.kind === 'block') {
     const facet = mapAttrToLegacyKey(className, key, keyword);
@@ -1997,7 +2236,11 @@ function renderLegacyAttr(
   return [`${facet} ${legacyValue(val, indent)}`];
 }
 
-function renderExtensionEntry(key: string, value: LmlValue, indent: string): string[] {
+function renderExtensionEntry(
+  key: string,
+  value: LmlValue,
+  indent: string,
+): string[] {
   if (value.kind === 'map') {
     const entries = value.entries ?? [];
     const head = mapHead(entries);
@@ -2031,11 +2274,13 @@ function renderExtensionEntry(key: string, value: LmlValue, indent: string): str
 function renderCorrespondences(items: LmlValue[]): string[] {
   const out: string[] = [];
   for (const i of items) {
-    if (i.kind !== 'instance' || !i.instance) continue;
+    if (i.kind !== 'instance' || !i.instance) {
+      continue;
+    }
     const inst = i.instance;
     const get = (k: string): string => {
       const v = inst.attributes.find(a => a.key === k)?.value;
-      return v?.kind === 'string' ? v.value ?? '' : '';
+      return v?.kind === 'string' ? (v.value ?? '') : '';
     };
     let line = `corresponds ${legacyScalarToken(get('scheme'))} ${legacyQuote(get('concept'))}`;
     const proj = inst.attributes.find(a => a.key === 'projection')?.value;
@@ -2056,7 +2301,7 @@ function renderRefs(items: LmlValue[]): string[] {
     const inst = i.instance;
     const get = (k: string): string => {
       const v = inst.attributes.find(a => a.key === k)?.value;
-      return v?.kind === 'string' ? v.value ?? '' : '';
+      return v?.kind === 'string' ? (v.value ?? '') : '';
     };
     const pred = get('predicate') || 'cites';
     const target = get('target');
@@ -2078,9 +2323,11 @@ function renderArgs(items: LmlValue[]): string {
     }
     const get = (k: string): string => {
       const v = i.instance!.attributes.find(a => a.key === k)?.value;
-      return v?.kind === 'string' ? v.value ?? '' : '';
+      return v?.kind === 'string' ? (v.value ?? '') : '';
     };
-    parts.push(`${legacyScalarToken(get('name'))} <- ${legacyScalarToken(get('source'))}`);
+    parts.push(
+      `${legacyScalarToken(get('name'))} <- ${legacyScalarToken(get('source'))}`,
+    );
   }
   return `args { ${parts.join(' ')} }`;
 }
@@ -2093,7 +2340,9 @@ function renderInlineAttrs(className: string, attrs: LmlAttribute[]): string {
     }
     if (a.value.kind === 'instance' && a.value.instance) {
       const childCls = a.value.instance.type.replace(/^primmel::/, '');
-      parts.push(`${a.key} { ${renderInlineAttrs(childCls, a.value.instance.attributes)} }`);
+      parts.push(
+        `${a.key} { ${renderInlineAttrs(childCls, a.value.instance.attributes)} }`,
+      );
     } else if (a.value.kind === 'list') {
       parts.push(`${a.key} ${legacyValue(a.value, '')}`);
     } else {
@@ -2123,7 +2372,13 @@ function renderQuantityValue(inst: LmlInstance): string {
   for (const a of inst.attributes) {
     if (a.key === 'quantity_kind') {
       parts.push(`kind ${legacyValue(a.value, '')}`);
-    } else if (a.key === 'value' || a.key === 'unit' || a.key === 'uncertainty' || a.key === 'tolerance' || a.key === 'origin') {
+    } else if (
+      a.key === 'value' ||
+      a.key === 'unit' ||
+      a.key === 'uncertainty' ||
+      a.key === 'tolerance' ||
+      a.key === 'origin'
+    ) {
       parts.push(`${a.key} ${legacyValue(a.value, '')}`);
     }
   }
@@ -2133,13 +2388,24 @@ function renderQuantityValue(inst: LmlInstance): string {
 function renderAcceptance(inst: LmlInstance, indent: string): string {
   const parts: string[] = [];
   for (const a of inst.attributes) {
-    if (a.key === 'guard_band' && a.value.kind === 'instance' && a.value.instance) {
-      parts.push(`guard_band { ${renderInlineAttrs('GuardBand', a.value.instance.attributes)} }`);
+    if (
+      a.key === 'guard_band' &&
+      a.value.kind === 'instance' &&
+      a.value.instance
+    ) {
+      parts.push(
+        `guard_band { ${renderInlineAttrs('GuardBand', a.value.instance.attributes)} }`,
+      );
     } else if (a.key === 'uncertainty') {
       parts.push(`uncertainty ${legacyValue(a.value, indent)}`);
     } else if (a.key === 'statistics') {
       parts.push(`statistics ${legacyValue(a.value, indent)}`);
-    } else if (a.value.kind === 'instance' || a.value.kind === 'list' || a.value.kind === 'map' || a.value.kind === 'block') {
+    } else if (
+      a.value.kind === 'instance' ||
+      a.value.kind === 'list' ||
+      a.value.kind === 'map' ||
+      a.value.kind === 'block'
+    ) {
       parts.push(`${a.key} ${legacyValue(a.value, indent)}`);
     } else {
       parts.push(`${a.key} ${legacyValue(a.value, indent)}`);
@@ -2155,7 +2421,10 @@ function renderAccepts(inst: LmlInstance, indent: string): string {
       parts.push(
         `source_discrepancy { ${renderInlineAttrs('Discrepancy', a.value.kind === 'instance' && a.value.instance ? a.value.instance.attributes : [])} }`,
       );
-    } else if (a.value.kind === 'instance' && a.value.instance?.type === 'primmel::Expression') {
+    } else if (
+      a.value.kind === 'instance' &&
+      a.value.instance?.type === 'primmel::Expression'
+    ) {
       parts.push(`limit ${legacyQuote(expressionSource(a.value.instance))}`);
     } else {
       parts.push(`${a.key} ${legacyValue(a.value, indent)}`);
@@ -2172,7 +2441,7 @@ function renderLimits(items: LmlValue[], indent: string): string[] {
     }
     const inst = i.instance;
     const idVal = inst.attributes.find(a => a.key === 'id')?.value;
-    const name = idVal?.kind === 'string' ? idVal.value ?? '' : '';
+    const name = idVal?.kind === 'string' ? (idVal.value ?? '') : '';
     const body = renderLegacyAttrs('Limit', inst.attributes, indent + '  ');
     const head = name ? `limit ${legacyQuote(name)} {` : 'limit {';
     out.push(
@@ -2190,11 +2459,13 @@ function renderVariables(items: LmlValue[], indent: string): string[] {
     }
     const inst = i.instance;
     const idVal = inst.attributes.find(a => a.key === 'id')?.value;
-    const name = idVal?.kind === 'string' ? idVal.value ?? '' : '';
+    const name = idVal?.kind === 'string' ? (idVal.value ?? '') : '';
     const body = renderLegacyAttrs('Variable', inst.attributes, indent + '  ');
     lines.push(`variable ${legacyScalarToken(name)} { ${body.join(' ')} }`);
   }
-  return [`variables {\n${lines.map(l => indent + '  ' + l).join('\n')}\n${indent}}`];
+  return [
+    `variables {\n${lines.map(l => indent + '  ' + l).join('\n')}\n${indent}}`,
+  ];
 }
 
 function renderParameters(items: LmlValue[], indent: string): string[] {
@@ -2208,26 +2479,38 @@ function renderParameters(items: LmlValue[], indent: string): string[] {
       inst.attributes.find(a => a.key === k)?.value;
     const nameVal = get('name');
     const typeVal = get('type');
-    const name = nameVal?.kind === 'string' ? nameVal.value ?? '' : '';
-    const type = typeVal?.kind === 'string' ? typeVal.value ?? '' : '';
+    const name = nameVal?.kind === 'string' ? (nameVal.value ?? '') : '';
+    const type = typeVal?.kind === 'string' ? (typeVal.value ?? '') : '';
     const body: string[] = [];
     for (const a of inst.attributes) {
       if (a.key === 'name' || a.key === 'type') {
         continue;
       }
-      if (a.key === 'range' && a.value.kind === 'instance' && a.value.instance) {
-        body.push(`range { ${renderInlineAttrs('Range', a.value.instance.attributes)} }`);
+      if (
+        a.key === 'range' &&
+        a.value.kind === 'instance' &&
+        a.value.instance
+      ) {
+        body.push(
+          `range { ${renderInlineAttrs('Range', a.value.instance.attributes)} }`,
+        );
       } else if (a.key === 'enum_values' && a.value.kind === 'list') {
-        body.push(`enum_values { ${(a.value.items ?? []).map(x => legacyValue(x, '')).join(' ')} }`);
+        body.push(
+          `enum_values { ${(a.value.items ?? []).map(x => legacyValue(x, '')).join(' ')} }`,
+        );
       } else {
-        body.push(...renderLegacyAttr('Parameter', 'parameter', a, indent + '  '));
+        body.push(
+          ...renderLegacyAttr('Parameter', 'parameter', a, indent + '  '),
+        );
       }
     }
     lines.push(
       `param ${legacyScalarToken(name)}${type ? ': ' + legacyScalarToken(type) : ''} { ${body.join(' ')} }`,
     );
   }
-  return [`parameters {\n${lines.map(l => indent + '  ' + l).join('\n')}\n${indent}}`];
+  return [
+    `parameters {\n${lines.map(l => indent + '  ' + l).join('\n')}\n${indent}}`,
+  ];
 }
 
 function renderRun(inst: LmlInstance, indent: string): string[] {
@@ -2248,7 +2531,7 @@ function renderListOfInstances(
     }
     const inst = i.instance;
     const idVal = inst.attributes.find(a => a.key === 'id')?.value;
-    const id = idVal?.kind === 'string' ? idVal.value ?? '' : '';
+    const id = idVal?.kind === 'string' ? (idVal.value ?? '') : '';
     let attrs = inst.attributes;
     let headType = '';
     if (childClass === 'Field') {
@@ -2300,7 +2583,10 @@ export function lmlDocumentToLegacy(doc: LmlDocument): string {
     }
   }
   for (const ns of doc.namespaces) {
-    if (ns.name === PRIMMEL_NAMESPACE_PREFIX && ns.prefix === PRIMMEL_NAMESPACE_PREFIX) {
+    if (
+      ns.name === PRIMMEL_NAMESPACE_PREFIX &&
+      ns.prefix === PRIMMEL_NAMESPACE_PREFIX
+    ) {
       // the reserved profile namespace is not a legacy namespace decl
       continue;
     }
@@ -2357,7 +2643,10 @@ export function lmlDocumentToLegacy(doc: LmlDocument): string {
     }
     out.push(renderProfileInstanceLegacy(inst, keyword));
   }
-  return out.filter(s => s.trim().length > 0).join('\n\n') + (out.length > 0 ? '\n' : '');
+  return (
+    out.filter(s => s.trim().length > 0).join('\n\n') +
+    (out.length > 0 ? '\n' : '')
+  );
 }
 
 function renderPackageLegacy(inst: LmlInstance): string {
@@ -2374,17 +2663,25 @@ function renderPackageLegacy(inst: LmlInstance): string {
       continue;
     }
     if (key === 'title') {
-      const v = a.value.kind === 'string' ? a.value.value ?? '' : '';
+      const v = a.value.kind === 'string' ? (a.value.value ?? '') : '';
       lines.push(`  title ${legacyQuote(v)}`);
       continue;
     }
     if (key === 'definition') {
-      const v = a.value.kind === 'block' || a.value.kind === 'string' ? (a.value.text ?? a.value.value ?? '') : '';
+      const v =
+        a.value.kind === 'block' || a.value.kind === 'string'
+          ? (a.value.text ?? a.value.value ?? '')
+          : '';
       lines.push(`  description ${legacyQuote(v)}`);
       continue;
     }
-    if (key === 'shortname' || key === 'author' || key === 'namespace' || key === 'edition') {
-      const v = a.value.kind === 'string' ? a.value.value ?? '' : '';
+    if (
+      key === 'shortname' ||
+      key === 'author' ||
+      key === 'namespace' ||
+      key === 'edition'
+    ) {
+      const v = a.value.kind === 'string' ? (a.value.value ?? '') : '';
       metaLines.push(`  ${key} ${legacyQuote(v)}`);
       hasMetadata = true;
       continue;
@@ -2392,12 +2689,16 @@ function renderPackageLegacy(inst: LmlInstance): string {
     if (key === 'uses' && a.value.kind === 'list') {
       const entries: string[] = [];
       for (const i of a.value.items ?? []) {
-        if (i.kind !== 'instance' || !i.instance) continue;
+        if (i.kind !== 'instance' || !i.instance) {
+          continue;
+        }
         const id = i.instance.attributes.find(x => x.key === 'id')?.value;
         const ed = i.instance.attributes.find(x => x.key === 'edition')?.value;
-        const idStr = id?.kind === 'string' ? id.value ?? '' : '';
+        const idStr = id?.kind === 'string' ? (id.value ?? '') : '';
         const edStr = ed?.kind === 'string' ? `@${ed.value ?? ''}` : '';
-        if (idStr) entries.push(legacyScalarToken(`${idStr}${edStr}`));
+        if (idStr) {
+          entries.push(legacyScalarToken(`${idStr}${edStr}`));
+        }
       }
       lines.push(`  uses { ${entries.join(' ')} }`);
       continue;
@@ -2406,7 +2707,9 @@ function renderPackageLegacy(inst: LmlInstance): string {
       const entries = (a.value.items ?? []).map(i => {
         if (i.kind === 'instance' && i.instance) {
           const id = i.instance.attributes.find(x => x.key === 'id')?.value;
-          return legacyScalarToken(id?.kind === 'string' ? id.value ?? '' : '');
+          return legacyScalarToken(
+            id?.kind === 'string' ? (id.value ?? '') : '',
+          );
         }
         return legacyValue(i, '');
       });
@@ -2417,9 +2720,20 @@ function renderPackageLegacy(inst: LmlInstance): string {
       lines.push(`  editions { ${legacyScalarToken(a.value.value ?? '')} }`);
       continue;
     }
-    if (key === 'provides' || key === 'requires' || key === 'waives' || key === 'maps_to' || key === 'spellings' || key === 'supersedes' || key === 'replaces' || key === 'superseded_by') {
+    if (
+      key === 'provides' ||
+      key === 'requires' ||
+      key === 'waives' ||
+      key === 'maps_to' ||
+      key === 'spellings' ||
+      key === 'supersedes' ||
+      key === 'replaces' ||
+      key === 'superseded_by'
+    ) {
       if (a.value.kind === 'list') {
-        lines.push(`  ${key} { ${(a.value.items ?? []).map(i => legacyValue(i, '')).join(' ')} }`);
+        lines.push(
+          `  ${key} { ${(a.value.items ?? []).map(i => legacyValue(i, '')).join(' ')} }`,
+        );
       } else {
         lines.push(`  ${key} ${legacyValue(a.value, '')}`);
       }
@@ -2445,12 +2759,15 @@ function renderPackageLegacy(inst: LmlInstance): string {
   if (hasMetadata) {
     const meta: string[] = [];
     if (titleAttr) {
-      const tv = titleAttr.value.kind === 'string' ? titleAttr.value.value ?? '' : '';
+      const tv =
+        titleAttr.value.kind === 'string' ? (titleAttr.value.value ?? '') : '';
       meta.push(`  title ${legacyQuote(tv)}`);
     }
     const profile = inst.attributes.find(a => a.key === 'profile')?.value;
     if (profile?.kind === 'string') {
-      meta.push(`  schema ${legacyQuote((profile.value ?? '').replace('/', ':'))}`);
+      meta.push(
+        `  schema ${legacyQuote((profile.value ?? '').replace('/', ':'))}`,
+      );
     }
     meta.push(...metaLines);
     out.push(`metadata {\n${meta.join('\n')}\n}`);
@@ -2506,7 +2823,9 @@ function renderGenericMemberLegacy(m: LmlGenericMember): string {
         .join('\n');
       return `${header} {\n${inner}\n}`;
     }
-    const inner = (m.members ?? []).map(c => indentGenericMember(c, '  ')).join('\n');
+    const inner = (m.members ?? [])
+      .map(c => indentGenericMember(c, '  '))
+      .join('\n');
     return `${header} {\n${inner}\n}`;
   }
   return m.text ?? '';
@@ -2515,16 +2834,26 @@ function renderGenericMemberLegacy(m: LmlGenericMember): string {
 function renderDatumLegacy(inst: LmlInstance): string {
   const attrs = inst.attributes;
   const typeVal = attrs.find(a => a.key === 'type')?.value;
-  const type = typeVal?.kind === 'string' ? typeVal.value ?? '' : '';
-  const body = renderLegacyAttrs('Datum', attrs.filter(a => a.key !== 'type' && a.key !== 'id'), '  ');
+  const type = typeVal?.kind === 'string' ? (typeVal.value ?? '') : '';
+  const body = renderLegacyAttrs(
+    'Datum',
+    attrs.filter(a => a.key !== 'type' && a.key !== 'id'),
+    '  ',
+  );
   const id = inst.name ?? '';
-  const head = type ? `datum ${legacyScalarToken(id)} : ${legacyScalarToken(type)}` : `datum ${legacyScalarToken(id)}`;
+  const head = type
+    ? `datum ${legacyScalarToken(id)} : ${legacyScalarToken(type)}`
+    : `datum ${legacyScalarToken(id)}`;
   return `${head} {\n${body.map(l => '  ' + l).join('\n')}\n}`;
 }
 
 function renderAttributeDefinitionLegacy(inst: LmlInstance): string {
   const id = inst.name ?? '';
-  const body = renderLegacyAttrs('AttributeDefinition', inst.attributes.filter(a => a.key !== 'id'), '  ');
+  const body = renderLegacyAttrs(
+    'AttributeDefinition',
+    inst.attributes.filter(a => a.key !== 'id'),
+    '  ',
+  );
   return `attribute_definition ${legacyScalarToken(id)} {\n${body.map(l => '  ' + l).join('\n')}\n}`;
 }
 
@@ -2544,7 +2873,11 @@ function renderLmlCoreInstanceLegacy(inst: LmlInstance): string {
           .map(l => '    ' + l)
           .join('\n')}\n  }`,
       );
-    } else if (a.value.kind === 'map' || a.value.kind === 'list' || a.value.kind === 'block') {
+    } else if (
+      a.value.kind === 'map' ||
+      a.value.kind === 'list' ||
+      a.value.kind === 'block'
+    ) {
       lines.push(`  ${a.key} ${legacyValue(a.value, '  ')}`);
     } else {
       lines.push(`  ${a.key} ${legacyValue(a.value, '  ')}`);
@@ -2553,7 +2886,10 @@ function renderLmlCoreInstanceLegacy(inst: LmlInstance): string {
   return `instance ${legacyScalarToken(inst.name ?? '')} {\n${lines.join('\n')}\n}`;
 }
 
-function renderProfileInstanceLegacy(inst: LmlInstance, keyword: string): string {
+function renderProfileInstanceLegacy(
+  inst: LmlInstance,
+  keyword: string,
+): string {
   const cls = inst.type.replace(/^primmel::/, '');
   const body = renderLegacyAttrs(cls, inst.attributes, '  ');
   const id = inst.name ?? '';

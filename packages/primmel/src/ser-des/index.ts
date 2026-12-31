@@ -34,7 +34,14 @@ export interface DumpOptions {
   format?: 'lml' | 'legacy';
 }
 
-function canonicalIssues(diagnostics: Array<{ code: string; message: string; severity: 'error' | 'warning'; span: { line: number; column: number; offset: number } }>) {
+function canonicalIssues(
+  diagnostics: Array<{
+    code: string;
+    message: string;
+    severity: 'error' | 'warning';
+    span: { line: number; column: number; offset: number };
+  }>,
+) {
   return diagnostics.map(d => ({
     severity: d.severity,
     code: d.code,
@@ -183,7 +190,9 @@ export function dumpCanonical(standard: Standard): string {
 
 /** The canonical LML document a Standard was loaded from, when it came
  *  from canonical LML (undefined for legacy-loaded Standards). */
-export function canonicalDocumentFor(standard: Standard): LmlDocument | undefined {
+export function canonicalDocumentFor(
+  standard: Standard,
+): LmlDocument | undefined {
   return canonicalDocuments.get(standard);
 }
 

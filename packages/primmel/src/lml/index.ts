@@ -52,9 +52,7 @@ export function preprocessCanonicalRequires(
 ): string {
   const abs = resolve(filePath);
   if (seen.includes(abs)) {
-    throw new Error(
-      `canonical require cycle: ${[...seen, abs].join(' -> ')}`,
-    );
+    throw new Error(`canonical require cycle: ${[...seen, abs].join(' -> ')}`);
   }
   const text = readFileSync(abs, 'utf8');
   if (!isCanonicalLmlSource(text)) {
@@ -105,7 +103,9 @@ export function canonicalSourceToLegacy(
   if (options.strict) {
     const err = diagnostics.find(d => d.severity === 'error');
     if (err) {
-      throw new Error(`${err.code}: ${err.message} (line ${err.span.line} col ${err.span.column})`);
+      throw new Error(
+        `${err.code}: ${err.message} (line ${err.span.line} col ${err.span.column})`,
+      );
     }
   }
   const legacy = lmlDocumentToLegacy(doc);
