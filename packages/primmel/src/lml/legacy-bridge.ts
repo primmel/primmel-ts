@@ -39,6 +39,7 @@ import {
   PRIMMEL_NAMESPACE_URI,
   PRIMMEL_PROFILE_ID,
   PROFILE_CLASSES,
+  isForeignProfileType,
 } from './profile-model';
 import type { ProfileClassDef } from './profile-model';
 import {
@@ -2612,8 +2613,96 @@ function renderLegacyAttrs(
   return out;
 }
 
+/** A canonical LML profile-storage entry the legacy `.prl` surface has
+ *  no syntax to re-emit losslessly. */
+export interface LegacyExportGap {
+  kind: 'instance' | 'declaration';
+  /** Qualified profile/core instance type (instances). */
+  type?: string;
+  /** Instance name or foreign declaration header. */
+  name?: string;
+  /** Foreign declaration keyword (declarations). */
+  keyword?: string;
+  reason: string;
+}
+
+/** Why one canonical LML instance has no lossless legacy `.prl` carrier,
+ *  or null when the legacy declaration stream represents it. Mirrors the
+ *  lowering decision in `lmlDocumentToLegacy`: core LML instances,
+ *  `primmel::Package`, `primmel::DataClass`, `primmel::Datum`,
+ *  `primmel::AttributeDefinition` and profile classes with a legacy
+ *  top-level keyword lower; foreign-profile instances, profile manifests
+ *  and profile-only classes (for example `primmel::Evidence` or a
+ *  top-level `primmel::Limit`) have no legacy `.prl` syntax. */
+export function legacyExportGapForInstance(
+  inst: LmlInstance,
+): LegacyExportGap | null {
+  if (
+    inst.type === 'primmel::Package' ||
+    inst.type === 'primmel::DataClass' ||
+    inst.type === 'primmel::Datum' ||
+    inst.type === 'primmel::AttributeDefinition'
+  ) {
+    return null;
+  }
+  if (!inst.type.includes('::')) {
+    return null;
+  }
+  const namePart = inst.name ? ` "${inst.name}"` : '';
+  if (isForeignProfileType(inst.type) || inst.foreign) {
+    return {
+      kind: 'instance',
+      type: inst.type,
+      ...(inst.name !== undefined ? { name: inst.name } : {}),
+      reason: `foreign-profile instance ${inst.type}${namePart} has no legacy .prl syntax`,
+    };
+  }
+  const keyword = keywordForProfileClass(inst.type);
+  if (!keyword || !legacyKeywordKnown(keyword)) {
+    return {
+      kind: 'instance',
+      type: inst.type,
+      ...(inst.name !== undefined ? { name: inst.name } : {}),
+      reason: `profile instance ${inst.type}${namePart} has no legacy .prl carrier`,
+    };
+  }
+  return null;
+}
+
+/** The profile-storage entries the legacy `.prl` surface cannot
+ *  re-emit losslessly: preserved foreign top-level declarations and
+ *  instances without a legacy carrier (foreign-profile instances,
+ *  profile manifests, profile-only classes). `dump(standard, { format:
+ *  'legacy' })` refuses to drop them unless the caller passes
+ *  `lossy: true`; canonical LML (`dump(standard)`) stays lossless. */
+export function legacyExportGaps(storage: {
+  instances: LmlInstance[];
+  declarations: LmlTopLevelGeneric[];
+}): LegacyExportGap[] {
+  const gaps: LegacyExportGap[] = [];
+  for (const decl of storage.declarations) {
+    gaps.push({
+      kind: 'declaration',
+      keyword: decl.keyword,
+      ...(decl.header ? { name: decl.header } : {}),
+      reason: `foreign top-level declaration "${decl.keyword}" has no legacy .prl syntax`,
+    });
+  }
+  for (const inst of storage.instances) {
+    const gap = legacyExportGapForInstance(inst);
+    if (gap) {
+      gaps.push(gap);
+    }
+  }
+  return gaps;
+}
+
 /** Render a canonical LML document's instances into legacy declaration
- *  text that the existing kernel parser consumes. */
+ *  text that the existing kernel parser consumes. Declarations without
+ *  a legacy carrier (foreign-profile and profile-only instances, foreign
+ *  top-level declarations) are omitted from the lowered stream — `load`
+ *  keeps them in the Standard's lossless profile storage, and
+ *  `legacyExportGaps` reports them at the export boundary. */
 export function lmlDocumentToLegacy(doc: LmlDocument): string {
   const out: string[] = [];
   // Manifest / metadata: primmel::Package instance -> legacy package block

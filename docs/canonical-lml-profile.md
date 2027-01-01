@@ -57,7 +57,13 @@ Legacy-loaded Standards carry empty profile storage.
 `loadPackage()` discovers `.lml` files alongside `.prl`/`.mmel` (preferring
 `.lml` when both exist), translates each canonical content file into the merged
 declaration stream, and reads a canonical `primmel::Package` manifest. A
-canonical manifest's `dumpPackage()` re-emits canonical LML.
+canonical manifest's `dumpPackage()` re-emits canonical LML. Profile storage is
+deduplicated deterministically as chunks are attached: entries are identified
+by their span-free canonical form (a formatted instance, or a foreign
+declaration's normalized text), and the first occurrence in merge order wins —
+dependencies first, root last, files in package order. A shared canonical file
+required into two composed packages therefore appears once in
+`profileInstances`/`profileDeclarations`, with a stable order across loads.
 
 ## Canonical form
 
@@ -98,6 +104,36 @@ compatibility reader (the existing tokenizer/parser and the `legacy-bridge`
 lens). `load(source, { legacyRetired: true })` rejects legacy input with
 `PRFL-008`. The legacy `.prl` files are never deleted by migration.
 
+### Legacy `.prl` export is guarded, not lossy
+
+The legacy `.prl` surface has no syntax for foreign-profile instances, profile
+manifests, profile-only classes (`primmel::Evidence`, a top-level
+`primmel::Limit`, …) or preserved foreign top-level declarations. Canonical LML
+remains the lossless interchange; the legacy surface is a compatibility export:
+
+- `dump(standard, { format: 'legacy' })` (and the implicit legacy dump of a
+  Standard with no single canonical document, such as a package-loaded one)
+  throws `LegacyExportError` when the Standard's profile storage contains any
+  entry the legacy surface cannot re-emit. The error carries `gaps` — one
+  `LegacyExportGap` per unrepresentable instance/declaration — and names the
+  canonical alternative.
+- Passing `{ format: 'legacy', lossy: true }` explicitly acknowledges the loss
+  and emits the legacy declaration stream, dropping those entries.
+- `dump(standard)` and `dump(standard, { format: 'lml' })` re-emit the
+  canonical document losslessly (for a single-document canonical load). For a
+  package-loaded/composed Standard with unrepresentable profile storage,
+  `dumpCanonical()` throws the same `LegacyExportError` rather than silently
+  dropping it.
+- `legacyExportGapsFor(standard)` (and `legacyExportGaps()` / `legacyExportGapForInstance()`)
+  reports the gaps without throwing.
+- `lmlDocumentToLegacy(doc)` is the lowering lens the kernel consumes, not a
+  round-trip serializer: it emits only constructs with legacy carriers;
+  `lmlProfileStorage(doc)` keeps the rest on the Standard's profile storage.
+
+Instances with a legacy carrier (for example `primmel::Requirement`,
+`primmel::Symbol`, `primmel::ConformanceTest`, `primmel::Subject`) export
+through the legacy dump unaffected.
+
 ```sh
 primmel migrate [--write] [--json] <package-dir|file>
 ```
@@ -123,6 +159,41 @@ calculations (`primmel::Calculation`, `MathBlock`), quantities
 (`primmel::Quantity`, `QuantitySpec`, `Register`) preserve exact decimal
 spellings (for example `2.10`).
 
+## The shared profile model and the full kernel model
+
+Two `primmel/1.0` profile model artifacts exist and are validated together:
+
+- **The full kernel profile model** — `src/lml/profile-model.ts`
+  (`PROFILE_CLASSES`/`PROFILE_ENUMS`) and its generated package
+  `profile/primmel-1.0.lml`, `profile/primmel-1.0.primmel`,
+  `profile/capabilities.json` (172 classes, 29 enums after the series/obligation
+  alignment). `yarn profile:check` fails on drift between the kernel metadata
+  and the generated package.
+- **The shared published subset model** — `models/primmel/1.0/model.selm` in
+  `selagraph/testsuite` (mirrored byte-for-byte at
+  `packages/primmel/test/fixtures/cross-language/models/primmel/1.0/model.selm`):
+  the Selagraph registry's minimal interchange subset (11 classes, 3 enums).
+
+The subset mapping (checked by `cross-language-lml.test.ts`):
+
+| Shared subset model                                                                                                                            | Full kernel model                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Profile`, `Subject`, `Requirement`, `Limit`, `ConformanceTest`, `Verdict`, `Evidence`, `Process`, `StateMachine`, `Form`, `Passport`          | All eleven classes are declared with at least the shared attributes (the kernel classes add their wider fields, e.g. `Requirement` also declares `limits`, `verification`, `refs`, …)                                                                                                                                 |
+| `Obligation` (`shall`, `should`, `may`)                                                                                                        | `PROFILE_ENUMS.Obligation`; a three-value subset of the kernel `Modality` vocabulary (`shall`, `should`, `may`, `must`, `must_not`, `shall_not`)                                                                                                                                                                      |
+| `VerdictResult` (`pass`, `fail`, `inconclusive`)                                                                                               | `PROFILE_ENUMS.VerdictResult`, aligned verbatim on `Verdict.result`                                                                                                                                                                                                                                                   |
+| `ConstructKind` (`subject`, `requirement`, `limit`, `conformance-test`, `verdict`, `evidence`, `process`, `state-machine`, `form`, `passport`) | Not the kernel `ConstructKind` enum (that enum names `ConstructDescriptor.kind`: `native`, `profile`, `special`). Each shared token maps to its kernel class (`subject` → `Subject`, `conformance-test` → `ConformanceTest`, …), and the published `primmel::Profile` manifest lists `primmel::<Class>` for every one |
+| `primmel::Profile` manifest: `evaluator = "primmel"`, `constructs` = the shared construct tokens                                               | Kernel manifest: `evaluator = "primmel-ts"`, `constructs` = all 172 `primmel::<Class>` names                                                                                                                                                                                                                          |
+
+The shared fixtures (`primmel-profile`, `mixed-profile`, the shared
+`primmel/1.0/manifest.lml`) validate cleanly against both models: the kernel
+validator (`validateLmlDocument`) checks the full model, and the
+cross-language suite parses the shared subset model and the published
+`primmel-1.0.lml` and asserts every instance class, attribute and enum-typed
+value conforms to each. The kernel-model alignment also adds the series
+classes (`Series`, `SeriesAxis`, `SeriesCell`, and `Variable.series`) used by
+the canonical `thermal` fixture and the obligation/verdict-result enums so the
+full model is a superset of the shared subset.
+
 ## Diagnostics (PRFL)
 
 `validateLmlDocument` and the parser emit structured diagnostics carrying spans:
@@ -146,7 +217,10 @@ execution is refused with PRFL-009 unless a foreign evaluator is registered.
 
 - `packages/primmel/test/cross-language-lml.test.ts` + `test/fixtures/cross-language/` —
   exact-byte canonical round-trip of the shared `selagraph/testsuite`
-  interchange fixtures (selagraph/testsuite#18).
+  interchange fixtures (selagraph/testsuite#18); profile-model alignment
+  against the shared subset model and the published kernel package; legacy
+  export guards (`LegacyExportError`); deterministic profile-storage dedup in
+  `uses` composition.
 - `packages/primmel/test/canonical-lml.test.ts` — parser/formatter fixed point,
   profile model/manifest validity and completeness, canonical load/dump, PRFL
   diagnostics, foreign preservation, structured expressions/quantities, the
