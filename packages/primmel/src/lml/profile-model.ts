@@ -976,6 +976,7 @@ export const PROFILE_CLASSES: Record<string, ProfileClassDef> = {
       limits: 'Limit',
       verification: 'Verification',
       check: 'Check',
+      obligation: 'Obligation',
     },
   },
   RequirementClass: {
@@ -1012,6 +1013,12 @@ export const PROFILE_CLASSES: Record<string, ProfileClassDef> = {
   SchemeLifecycle: { attributes: ['id', 'label', 'stages', 'refs'], types: {} },
   SchemeType: { attributes: ['id', 'label', 'refs'], types: {} },
   Sentence: { attributes: ['id', 'text', 'normative', 'modality'], types: {} },
+  Series: {
+    attributes: ['axis', 'cell'],
+    types: { axis: 'SeriesAxis', cell: 'SeriesCell' },
+  },
+  SeriesAxis: { attributes: ['id', 'unit'], types: {} },
+  SeriesCell: { attributes: ['id', 'unit'], types: {} },
   SequenceStep: {
     attributes: ['id', 'label', 'description', 'order'],
     types: {},
@@ -1248,8 +1255,9 @@ export const PROFILE_CLASSES: Record<string, ProfileClassDef> = {
       'source',
       'derivation',
       'description',
+      'series',
     ],
-    types: { derivation: 'Expression' },
+    types: { derivation: 'Expression', series: 'Series' },
   },
   Verdict: {
     attributes: [
@@ -1270,6 +1278,7 @@ export const PROFILE_CLASSES: Record<string, ProfileClassDef> = {
       derive: 'Expression',
       series_reduction: 'enum SeriesReduction',
       acceptance: 'AcceptanceDecision',
+      result: 'VerdictResult',
     },
   },
   VerdictBinding: {
@@ -1359,6 +1368,7 @@ export const PROFILE_ENUMS: Record<string, string[]> = {
   ],
   Modality: ['shall', 'should', 'may', 'must', 'must_not', 'shall_not'],
   NoteType: ['note', 'warning', 'tip', 'caution', 'important'],
+  Obligation: ['shall', 'should', 'may'],
   Origin: ['declared', 'design-fixed', 'observed', 'computed'],
   PackageKind: [
     'core',
@@ -1373,6 +1383,7 @@ export const PROFILE_ENUMS: Record<string, string[]> = {
   StateMachineKind: ['lifecycle', 'operational'],
   StepKind: ['step', 'task', 'gateway', 'start', 'end', 'timer', 'signalcatch'],
   SymbolType: ['number', 'string', 'boolean', 'enum', 'quantity', 'symbol'],
+  VerdictResult: ['pass', 'fail', 'inconclusive'],
 };
 
 /** The declared attribute order of a profile class (undefined for foreign). */

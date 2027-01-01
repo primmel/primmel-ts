@@ -19,6 +19,7 @@ every profile's data.
 | `canonical/<name>.canonical.lml`    | `fixtures/interchange/canonical/<name>.canonical.lml`    |
 | `profiles/primmel/1.0/manifest.lml` | `fixtures/interchange/profiles/primmel/1.0/manifest.lml` |
 | `profiles/selm/1.0/manifest.lml`    | `fixtures/interchange/profiles/selm/1.0/manifest.lml`    |
+| `models/primmel/1.0/model.selm`     | `models/primmel/1.0/model.selm`                          |
 
 The canonical fixtures are the interchange documents:
 
@@ -42,6 +43,17 @@ For every `<name>` pair, `selagraph/testsuite` requires
 `canonical(input) == canonical.lml` and `canonical(canonical.lml) ==
 canonical.lml` (`tools/canonical_lml.py`). The two profile manifests are the
 shared canonical LML `Profile` manifests of the `primmel` and `selm` profiles.
+
+`models/primmel/1.0/model.selm` is the shared published `primmel/1.0` profile
+model (the Selagraph registry's subset: eleven classes, three enums). The full
+kernel profile model is generated at `packages/primmel/profile/primmel-1.0.lml`;
+every class and attribute the shared subset declares is a subset of the full
+model, and `test/cross-language-lml.test.ts` validates the shared fixtures
+against both and records the subset mapping (`Obligation` ⊂ `Modality`,
+`VerdictResult`, and the shared `ConstructKind` construct-token vocabulary
+versus the kernel `ConstructDescriptor.kind` enum). See
+`docs/canonical-lml-profile.md`, "The shared profile model and the full kernel
+model".
 
 ## Provenance and licensing
 

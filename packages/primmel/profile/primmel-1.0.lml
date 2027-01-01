@@ -1689,7 +1689,7 @@ models Primmel {
 
     attribute channel, String
 
-    attribute obligation, String
+    attribute obligation, Obligation
 
     attribute verification, Verification
 
@@ -1808,6 +1808,24 @@ models Primmel {
     attribute description, String
 
     attribute order, String
+  }
+
+  class Series {
+    attribute axis, SeriesAxis
+
+    attribute cell, SeriesCell
+  }
+
+  class SeriesAxis {
+    attribute id, String
+
+    attribute unit, String
+  }
+
+  class SeriesCell {
+    attribute id, String
+
+    attribute unit, String
   }
 
   class SignalCatchEvent {
@@ -2280,6 +2298,8 @@ models Primmel {
     attribute derivation, Expression
 
     attribute description, String
+
+    attribute series, Series
   }
 
   class Verdict {
@@ -2287,7 +2307,7 @@ models Primmel {
 
     attribute test, String
 
-    attribute result, String
+    attribute result, VerdictResult
 
     attribute symbol, String
 
@@ -2586,6 +2606,14 @@ models Primmel {
     value important
   }
 
+  enum Obligation {
+    value shall
+
+    value should
+
+    value may
+  }
+
   enum Origin {
     value declared
 
@@ -2670,5 +2698,13 @@ models Primmel {
     value quantity
 
     value symbol
+  }
+
+  enum VerdictResult {
+    value pass
+
+    value fail
+
+    value inconclusive
   }
 }

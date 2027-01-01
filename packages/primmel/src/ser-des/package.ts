@@ -34,10 +34,13 @@ import { PARSER_CONFIG, RESOLVER_CONFIG } from './config';
 import { preprocessIncludes } from './includes';
 import {
   canonicalSourceToLegacy,
+  formatLmlInstance,
   isCanonicalLmlSource,
   lmlProfileStorage,
   preprocessCanonicalRequires,
   type LmlDocument,
+  type LmlInstance,
+  type LmlTopLevelGeneric,
 } from '../lml/index';
 import { canonicalManifestDocs } from '../lml/state';
 import {
@@ -332,19 +335,50 @@ function joinChunks(chunks: FileChunk[]): string {
   return chunks.map(c => c.text).join('\n\n');
 }
 
+/** The span-free canonical identity of a profile-storage instance: the
+ *  same canonical formatting the interchange form emits, so two copies
+ *  of one declaration (for example a shared file required into two
+ *  composed packages) collapse to one entry. */
+function profileInstanceKey(inst: LmlInstance): string {
+  return formatLmlInstance(inst);
+}
+
+/** The span-free identity of a preserved foreign top-level declaration. */
+function profileDeclarationKey(decl: LmlTopLevelGeneric): string {
+  return (decl.raw ?? decl.line ?? decl.header ?? JSON.stringify(decl)).trim();
+}
+
 /** Preserve every canonical LML construct the chunk set carried on the
  *  composed Standard (foreign/profile instances and foreign
- *  declarations), in chunk order. */
+ *  declarations), in chunk order, deduplicated deterministically: the
+ *  first occurrence in merge order (dependencies first, root last)
+ *  wins, and identical entries are stored once. */
 function attachProfileStorage(standard: Standard, chunks: FileChunk[]): void {
   const instances: Standard['profileInstances'] = [];
   const declarations: Standard['profileDeclarations'] = [];
+  const seenInstances = new Set<string>();
+  const seenDeclarations = new Set<string>();
   for (const chunk of chunks) {
     if (!chunk.canonicalDoc) {
       continue;
     }
     const storage = lmlProfileStorage(chunk.canonicalDoc);
-    instances.push(...storage.instances);
-    declarations.push(...storage.declarations);
+    for (const inst of storage.instances) {
+      const key = profileInstanceKey(inst);
+      if (seenInstances.has(key)) {
+        continue;
+      }
+      seenInstances.add(key);
+      instances.push(inst);
+    }
+    for (const decl of storage.declarations) {
+      const key = profileDeclarationKey(decl);
+      if (seenDeclarations.has(key)) {
+        continue;
+      }
+      seenDeclarations.add(key);
+      declarations.push(decl);
+    }
   }
   standard.profileInstances = instances;
   standard.profileDeclarations = declarations;

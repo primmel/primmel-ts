@@ -43,6 +43,8 @@ import {
   PROFILE_CLASSES,
   PROFILE_ENUMS,
   PRIMMEL_PROFILE_NAME,
+  type LmlInstance,
+  type LmlValue,
 } from '../src/lml/index';
 import { migrateFile, migratePackage } from '../src/migrate';
 import { fmtPackage } from '../src/fmt';
@@ -137,6 +139,65 @@ describe('primmel/1.0 profile model and manifest package', () => {
       .map(m => m.header!.slice('class '.length).trim());
     for (const cls of Object.keys(PROFILE_CLASSES)) {
       assert.ok(classes.includes(cls), `profile model declares class ${cls}`);
+    }
+  });
+
+  it('every primmel:: instance in the canonical fixtures is declared by the full profile model', () => {
+    const baseAttrs = new Set([
+      'id',
+      'label',
+      'definition',
+      'refs',
+      'span',
+      'extensions',
+    ]);
+    const walkValue = (v: LmlValue, visit: (i: LmlInstance) => void): void => {
+      if (v.kind === 'instance' && v.instance) {
+        walkInstance(v.instance, visit);
+      } else if (v.kind === 'list') {
+        for (const item of v.items ?? []) {
+          walkValue(item, visit);
+        }
+      } else if (v.kind === 'map') {
+        for (const entry of v.entries ?? []) {
+          walkValue(entry.value, visit);
+        }
+      }
+    };
+    const walkInstance = (
+      inst: LmlInstance,
+      visit: (i: LmlInstance) => void,
+    ): void => {
+      visit(inst);
+      for (const a of inst.attributes) {
+        walkValue(a.value, visit);
+      }
+    };
+    for (const name of [
+      'base.lml',
+      'thermal.lml',
+      'records.lml',
+      'expression.lml',
+    ]) {
+      const doc = parseLml(readFix(name), { file: name });
+      const visit = (inst: LmlInstance): void => {
+        if (!inst.type.startsWith('primmel::')) {
+          return;
+        }
+        const cls = inst.type.slice('primmel::'.length);
+        const def = PROFILE_CLASSES[cls];
+        assert.ok(def, `${name}: class ${inst.type} is declared by the model`);
+        const declared = new Set([...def!.attributes, ...baseAttrs]);
+        for (const a of inst.attributes) {
+          assert.ok(
+            declared.has(a.key),
+            `${name}: attribute ${inst.type}.${a.key} is declared by the model`,
+          );
+        }
+      };
+      for (const inst of doc.instances) {
+        walkInstance(inst, visit);
+      }
     }
   });
 

@@ -25,6 +25,8 @@ import {
   hasForeignProfiles,
   refuseForeignExecution,
   registerForeignProfile,
+  PROFILE_CLASSES,
+  PROFILE_ENUMS,
 } from '../src/lml/index';
 import type {
   LmlDocument,
@@ -32,7 +34,13 @@ import type {
   LmlInstance,
   LmlValue,
 } from '../src/lml/index';
-import { load, loadWithIssues, loadPackage } from '../src/ser-des/index';
+import {
+  load,
+  loadWithIssues,
+  loadPackage,
+  dump,
+  LegacyExportError,
+} from '../src/ser-des/index';
 
 const ROOT = join(__dirname, 'fixtures', 'cross-language');
 const CANON = join(ROOT, 'canonical');
@@ -856,5 +864,528 @@ describe('cross-language: canonical-form exact bytes', () => {
       );
       assert.equal(formatLmlDocument(parseLml(src)), src);
     }
+  });
+});
+
+// ── model parsing helpers (shared subset model / published package) ──
+
+const SHARED_MODEL_PATH = join(ROOT, 'models', 'primmel', '1.0', 'model.selm');
+const PUBLISHED_MODEL_PATH = join(
+  __dirname,
+  '..',
+  'profile',
+  'primmel-1.0.lml',
+);
+const PUBLISHED_MANIFEST_PATH = join(
+  __dirname,
+  '..',
+  'profile',
+  'primmel-1.0.primmel',
+);
+
+interface SimpleClassDef {
+  attributes: string[];
+  types: Record<string, string>;
+}
+
+interface SimpleModel {
+  classes: Map<string, SimpleClassDef>;
+  enums: Map<string, string[]>;
+}
+
+/** Parse the class/enum declarations of a canonical LML model document. */
+function parseModelDeclarations(doc: LmlDocument): SimpleModel {
+  const classes = new Map<string, SimpleClassDef>();
+  const enums = new Map<string, string[]>();
+  for (const model of doc.models) {
+    for (const m of model.members) {
+      if (m.kind !== 'block' || !m.header) {
+        continue;
+      }
+      const header = m.header.trim();
+      if (header.startsWith('enum ')) {
+        const name = header.slice('enum '.length).trim();
+        const values = (m.members ?? [])
+          .map(x => (x.text ?? '').trim())
+          .filter(t => t.startsWith('value '))
+          .map(t => {
+            const raw = t.slice('value '.length).trim();
+            return raw.startsWith('"') ? (JSON.parse(raw) as string) : raw;
+          });
+        enums.set(name, values);
+      } else if (header.startsWith('class ')) {
+        const name = header.slice('class '.length).trim();
+        const attributes: string[] = [];
+        const types: Record<string, string> = {};
+        for (const member of m.members ?? []) {
+          const text = (member.text ?? '').trim();
+          if (!text.startsWith('attribute ')) {
+            continue;
+          }
+          const rest = text.slice('attribute '.length).trim();
+          const [attrName, ...typeParts] = rest.split(',');
+          const attr = attrName!.trim();
+          attributes.push(attr);
+          const declaredType = typeParts.join(',').trim();
+          if (declaredType) {
+            types[attr] = declaredType;
+          }
+        }
+        classes.set(name, { attributes, types });
+      }
+    }
+  }
+  return { classes, enums };
+}
+
+function readSharedModel(): SimpleModel {
+  return parseModelDeclarations(
+    parseLml(readFileSync(SHARED_MODEL_PATH, 'utf8'), {
+      file: 'models/primmel/1.0/model.selm',
+    }),
+  );
+}
+
+function readPublishedModel(): SimpleModel {
+  return parseModelDeclarations(
+    parseLml(readFileSync(PUBLISHED_MODEL_PATH, 'utf8'), {
+      file: 'primmel-1.0.lml',
+    }),
+  );
+}
+
+/** Every instance in a document, including nested anonymous instances
+ *  inside lists, maps and attribute values. */
+function collectInstances(doc: LmlDocument): LmlInstance[] {
+  const out: LmlInstance[] = [];
+  const visitValue = (v: LmlValue): void => {
+    if (v.kind === 'instance' && v.instance) {
+      visit(v.instance);
+    } else if (v.kind === 'list') {
+      for (const item of v.items ?? []) {
+        visitValue(item);
+      }
+    } else if (v.kind === 'map') {
+      for (const entry of v.entries ?? []) {
+        visitValue(entry.value);
+      }
+    }
+  };
+  const visit = (inst: LmlInstance): void => {
+    out.push(inst);
+    for (const a of inst.attributes) {
+      visitValue(a.value);
+    }
+  };
+  for (const inst of doc.instances) {
+    visit(inst);
+  }
+  return out;
+}
+
+/** Check every `primmel::` instance against one model's declared classes,
+ *  attributes and enum-typed values. */
+function assertInstancesConform(
+  doc: LmlDocument,
+  model: SimpleModel,
+  label: string,
+): void {
+  for (const inst of collectInstances(doc)) {
+    if (!inst.type.startsWith('primmel::')) {
+      continue;
+    }
+    const cls = inst.type.slice('primmel::'.length);
+    const def = model.classes.get(cls);
+    assert.ok(def, `${label}: class ${inst.type} is declared by the model`);
+    for (const a of inst.attributes) {
+      assert.ok(
+        def!.attributes.includes(a.key),
+        `${label}: attribute ${inst.type}.${a.key} is declared by the model`,
+      );
+      const declaredType = def!.types[a.key];
+      const enumValues = declaredType
+        ? model.enums.get(declaredType)
+        : undefined;
+      if (!enumValues) {
+        continue;
+      }
+      const values =
+        a.value.kind === 'string'
+          ? [a.value.value ?? '']
+          : a.value.kind === 'list'
+            ? (a.value.items ?? [])
+                .filter(i => i.kind === 'string')
+                .map(i => i.value ?? '')
+            : [];
+      for (const v of values) {
+        assert.ok(
+          enumValues.includes(v),
+          `${label}: ${inst.type}.${a.key}="${v}" is in enum ${declaredType}`,
+        );
+      }
+    }
+  }
+}
+
+/** The shared `ConstructKind` construct-token vocabulary → full kernel
+ *  profile class mapping (documented subset mapping). */
+const SHARED_CONSTRUCT_CLASSES: Record<string, string> = {
+  subject: 'Subject',
+  requirement: 'Requirement',
+  limit: 'Limit',
+  'conformance-test': 'ConformanceTest',
+  verdict: 'Verdict',
+  evidence: 'Evidence',
+  process: 'Process',
+  'state-machine': 'StateMachine',
+  form: 'Form',
+  passport: 'Passport',
+};
+
+describe('cross-language: profile model alignment (shared subset ↔ full kernel model)', () => {
+  it('every shared primmel model class, attribute and enum maps onto the full kernel profile model', () => {
+    const doc = parseLml(readFileSync(SHARED_MODEL_PATH, 'utf8'), {
+      file: 'models/primmel/1.0/model.selm',
+    });
+    assert.deepEqual(
+      doc.diagnostics.filter(d => d.severity === 'error'),
+      [],
+    );
+    assert.deepEqual(
+      doc.models.map(m => m.name),
+      ['Primmel'],
+    );
+    const shared = parseModelDeclarations(doc);
+    assert.equal(shared.classes.size, 11);
+
+    for (const [cls, def] of shared.classes) {
+      const kernel = PROFILE_CLASSES[cls];
+      assert.ok(
+        kernel,
+        `shared class ${cls} is declared by the full kernel profile model`,
+      );
+      for (const attr of def.attributes) {
+        assert.ok(
+          kernel!.attributes.includes(attr),
+          `shared attribute ${cls}.${attr} is declared by the full kernel profile model`,
+        );
+      }
+    }
+
+    // Obligation is the shared three-value subset of the kernel Modality
+    // vocabulary; VerdictResult is aligned verbatim.
+    assert.deepEqual(PROFILE_ENUMS.Obligation, shared.enums.get('Obligation'));
+    assert.ok(
+      shared.enums
+        .get('Obligation')!
+        .every(v => PROFILE_ENUMS.Modality!.includes(v)),
+    );
+    assert.deepEqual(
+      PROFILE_ENUMS.VerdictResult,
+      shared.enums.get('VerdictResult'),
+    );
+
+    // Mapping exception: the shared ConstructKind enum is the construct
+    // token vocabulary (`subject`, `conformance-test`, …), while the
+    // kernel ConstructKind enum names ConstructDescriptor kinds. The
+    // mapping below resolves each shared token to a kernel class.
+    assert.deepEqual(PROFILE_ENUMS.ConstructKind, [
+      'native',
+      'profile',
+      'special',
+    ]);
+    const tokens = shared.enums.get('ConstructKind')!;
+    assert.deepEqual(tokens, Object.keys(SHARED_CONSTRUCT_CLASSES));
+    for (const token of tokens) {
+      const cls = SHARED_CONSTRUCT_CLASSES[token]!;
+      assert.ok(cls in PROFILE_CLASSES, `token ${token} → ${cls} exists`);
+    }
+  });
+
+  it('the published profile model package declares the full kernel model and the shared subset', () => {
+    const src = readFileSync(PUBLISHED_MODEL_PATH, 'utf8');
+    const doc = parseLml(src, { file: 'primmel-1.0.lml' });
+    assert.equal(formatLmlDocument(doc), src);
+    const published = parseModelDeclarations(doc);
+
+    for (const [cls, def] of Object.entries(PROFILE_CLASSES)) {
+      const p = published.classes.get(cls);
+      assert.ok(p, `published model declares class ${cls}`);
+      assert.deepEqual(
+        p!.attributes,
+        def.attributes,
+        `published ${cls} attributes match the kernel model`,
+      );
+    }
+    for (const [name, values] of Object.entries(PROFILE_ENUMS)) {
+      assert.deepEqual(
+        published.enums.get(name),
+        values,
+        `published enum ${name} matches the kernel model`,
+      );
+    }
+
+    const shared = readSharedModel();
+    for (const [cls, def] of shared.classes) {
+      const p = published.classes.get(cls)!;
+      assert.ok(p, `published model declares shared class ${cls}`);
+      for (const attr of def.attributes) {
+        assert.ok(
+          p.attributes.includes(attr),
+          `published model declares shared attribute ${cls}.${attr}`,
+        );
+      }
+    }
+
+    // The published manifest lists every kernel profile class, so it also
+    // covers every shared construct mapped to its kernel class.
+    const manifest = parseLml(readFileSync(PUBLISHED_MANIFEST_PATH, 'utf8'), {
+      file: 'primmel-1.0.primmel',
+    });
+    const constructs = new Set(
+      (
+        manifest.instances[0]!.attributes.find(a => a.key === 'constructs')!
+          .value.items ?? []
+      ).map(i => i.value ?? ''),
+    );
+    for (const token of shared.enums.get('ConstructKind')!) {
+      const cls = SHARED_CONSTRUCT_CLASSES[token]!;
+      assert.ok(
+        constructs.has(`primmel::${cls}`),
+        `published manifest lists primmel::${cls} for shared token ${token}`,
+      );
+    }
+  });
+
+  it('shared primmel fixtures validate against both the shared subset model and the full kernel model', () => {
+    const shared = readSharedModel();
+    const published = readPublishedModel();
+    for (const name of ['primmel-profile', 'mixed-profile'] as const) {
+      for (const kind of ['input', 'canonical'] as const) {
+        const src = readFixture(name, kind);
+        const doc = parseLml(src, { file: `${name}.${kind}.lml` });
+        const kernelErrors = validateLmlDocument(doc).filter(
+          d => d.severity === 'error',
+        );
+        assert.deepEqual(
+          kernelErrors,
+          [],
+          `full kernel model validation: ${name}.${kind}`,
+        );
+        assertInstancesConform(doc, shared, `shared model (${name}.${kind})`);
+        assertInstancesConform(
+          doc,
+          published,
+          `published model (${name}.${kind})`,
+        );
+      }
+    }
+  });
+
+  it('the shared primmel manifest validates against both models and the published manifest covers the shared constructs', () => {
+    const src = readFileSync(
+      join(PROFILES, 'primmel', '1.0', 'manifest.lml'),
+      'utf8',
+    );
+    const doc = parseLml(src, { file: 'primmel/1.0/manifest.lml' });
+    const shared = readSharedModel();
+    const published = readPublishedModel();
+    assertInstancesConform(doc, shared, 'shared model (manifest)');
+    assertInstancesConform(doc, published, 'published model (manifest)');
+    const inst = doc.instances.find(i => i.type === 'primmel::Profile')!;
+    const tokens = (
+      inst.attributes.find(a => a.key === 'constructs')!.value.items ?? []
+    ).map(i => i.value ?? '');
+    assert.deepEqual(
+      [...tokens].sort(),
+      [...shared.enums.get('ConstructKind')!].sort(),
+    );
+  });
+});
+
+describe('cross-language: legacy .prl export guards lossy profile storage', () => {
+  it('refuses to drop foreign-profile instances on legacy export, and keeps canonical export lossless', () => {
+    const src = readFixture('mixed-profile', 'canonical');
+    const std = load(src);
+    assert.ok(std.profileInstances.some(i => i.type === 'selm::Node'));
+    assert.throws(
+      () => dump(std, { format: 'legacy' }),
+      (err: unknown) => {
+        assert.ok(err instanceof LegacyExportError);
+        assert.match(err.message, /foreign-profile instance selm::Node/);
+        assert.match(err.message, /req-node/);
+        assert.match(err.message, /canonical LML/);
+        return true;
+      },
+    );
+    // Default and canonical exports remain lossless.
+    assert.equal(dump(std), src);
+    assert.equal(dump(std, { format: 'lml' }), src);
+    // Explicit opt-in emits the legacy surface and drops the foreign node.
+    const legacy = dump(std, { format: 'legacy', lossy: true });
+    assert.match(legacy, /requirement REQ-001/);
+    assert.ok(!/selm::Node/.test(legacy));
+  });
+
+  it('guards profile-only instances (Evidence, top-level Limit) and foreign declarations', () => {
+    const std = load(readFixture('primmel-profile', 'canonical'));
+    assert.throws(
+      () => dump(std, { format: 'legacy' }),
+      (err: unknown) => {
+        assert.ok(err instanceof LegacyExportError);
+        assert.match(err.message, /primmel::Evidence/);
+        assert.match(err.message, /primmel::Limit/);
+        return true;
+      },
+    );
+
+    const declSrc = `lml "1.0"
+
+require "primmel/1.0"
+
+annotation "shared"
+`;
+    const declStd = load(declSrc);
+    assert.equal(declStd.profileDeclarations.length, 1);
+    assert.throws(
+      () => dump(declStd, { format: 'legacy' }),
+      (err: unknown) => {
+        assert.ok(err instanceof LegacyExportError);
+        assert.match(err.message, /foreign top-level declaration "annotation"/);
+        return true;
+      },
+    );
+  });
+
+  it('allows legacy export when every instance has a legacy carrier', () => {
+    const src = `lml "1.0"
+
+require "primmel/1.0"
+
+instances {
+  primmel::Symbol "tolerance" {
+    type = "number"
+
+    unit = "g"
+
+    quantity_kind = "mass"
+
+    origin = "declared"
+  }
+}
+`;
+    const std = load(src);
+    const legacy = dump(std, { format: 'legacy' });
+    assert.match(legacy, /symbol tolerance/);
+    assert.match(legacy, /unit "g"/);
+  });
+});
+
+describe('cross-language: canonical package composition deduplicates profile storage', () => {
+  function writePackage(
+    dir: string,
+    id: string,
+    body: string,
+    uses: string[] = [],
+  ): void {
+    mkdirSync(join(dir, 'model'), { recursive: true });
+    writeFileSync(
+      join(dir, 'package.primmel'),
+      `package {\n  id ${id}${uses.length ? `\n  uses { ${uses.join(' ')} }` : ''}\n}\n`,
+    );
+    writeFileSync(join(dir, 'model', 'content.lml'), body);
+  }
+
+  const sharedBody = `lml "1.0"
+
+require "selm/1.0"
+require "primmel/1.0"
+
+annotation "shared-decl"
+
+instances {
+  selm::Node "shared-node" {
+    type = "primmel.requirement"
+  }
+
+  primmel::Evidence "EVID-1" {
+    id = "EVID-1"
+
+    verdict = "V-1"
+
+    artifact = "report.xml"
+  }
+}
+`;
+
+  const rootBody = `lml "1.0"
+
+require "selm/1.0"
+require "primmel/1.0"
+
+annotation "shared-decl"
+
+instances {
+  selm::Node "shared-node" {
+    type = "primmel.requirement"
+  }
+
+  primmel::Evidence "EVID-1" {
+    id = "EVID-1"
+
+    verdict = "V-1"
+
+    artifact = "report.xml"
+  }
+
+  primmel::Evidence "EVID-2" {
+    id = "EVID-2"
+
+    verdict = "V-2"
+
+    artifact = "report-2.xml"
+  }
+
+  selm::Node "root-node" {
+    type = "primmel.evidence"
+  }
+}
+`;
+
+  it('deduplicates identical instances and declarations across composed packages in merge order', () => {
+    const root = mkdtempSync(join(tmpdir(), 'primmel-cross-compose-'));
+    writePackage(join(root, 'dep'), 'dep', sharedBody);
+    const rootDir = join(root, 'rec');
+    writePackage(rootDir, 'rec', rootBody, ['dep']);
+    const resolvePackage = (id: string) =>
+      id === 'dep' ? join(root, 'dep') : undefined;
+
+    const std = loadPackage(rootDir, { resolvePackage });
+    assert.deepEqual(
+      std.profileInstances.map(i => [i.type, i.name]),
+      [
+        ['selm::Node', 'shared-node'],
+        ['primmel::Evidence', 'EVID-1'],
+        ['primmel::Evidence', 'EVID-2'],
+        ['selm::Node', 'root-node'],
+      ],
+      'first occurrence in merge order (dependency first, root last) wins',
+    );
+    assert.deepEqual(
+      std.profileDeclarations.map(d => d.keyword),
+      ['annotation'],
+      'the duplicated foreign declaration is stored once',
+    );
+
+    // Deterministic: a second load yields the same storage.
+    const again = loadPackage(rootDir, { resolvePackage });
+    assert.deepEqual(
+      again.profileInstances.map(i => [i.type, i.name]),
+      std.profileInstances.map(i => [i.type, i.name]),
+    );
+    assert.deepEqual(
+      again.profileDeclarations.map(d => d.keyword),
+      std.profileDeclarations.map(d => d.keyword),
+    );
   });
 });

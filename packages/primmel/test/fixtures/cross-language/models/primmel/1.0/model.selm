@@ -1,0 +1,197 @@
+lml "1.0"
+
+models Primmel version "1.0" {
+  namespace primmel {
+    uri "urn:primmel:vocab:"
+    prefix primmel
+  }
+
+  class Profile {
+    attribute name {
+      type String
+      cardinality 1
+    }
+
+    attribute version {
+      type String
+      cardinality 1
+    }
+
+    attribute namespace {
+      type String
+      cardinality 1
+    }
+
+    attribute uri {
+      type String
+      cardinality 1
+    }
+
+    attribute evaluator {
+      type String
+      cardinality 1
+    }
+
+    attribute constructs {
+      type ConstructKind
+      cardinality 0..n
+    }
+  }
+
+  class Subject {
+    attribute name {
+      type String
+      cardinality 1
+    }
+
+    attribute kind, String
+  }
+
+  class Requirement {
+    attribute id {
+      type String
+      cardinality 1
+    }
+
+    attribute statement {
+      type String
+      cardinality 1
+    }
+
+    attribute obligation, Obligation
+  }
+
+  class Limit {
+    attribute id {
+      type String
+      cardinality 1
+    }
+
+    attribute expression {
+      type String
+      cardinality 1
+    }
+  }
+
+  class ConformanceTest {
+    attribute id {
+      type String
+      cardinality 1
+    }
+
+    attribute requirement {
+      type String
+      cardinality 1
+    }
+
+    attribute method, String
+  }
+
+  class Verdict {
+    attribute id {
+      type String
+      cardinality 1
+    }
+
+    attribute test {
+      type String
+      cardinality 1
+    }
+
+    attribute result, VerdictResult
+  }
+
+  class Evidence {
+    attribute id {
+      type String
+      cardinality 1
+    }
+
+    attribute verdict {
+      type String
+      cardinality 1
+    }
+
+    attribute artifact, String
+  }
+
+  class Process {
+    attribute id {
+      type String
+      cardinality 1
+    }
+
+    attribute state, String
+  }
+
+  class StateMachine {
+    attribute id {
+      type String
+      cardinality 1
+    }
+
+    attribute statement {
+      type String
+      cardinality 1
+    }
+  }
+
+  class Form {
+    attribute id {
+      type String
+      cardinality 1
+    }
+
+    attribute title, String
+  }
+
+  class Passport {
+    attribute id {
+      type String
+      cardinality 1
+    }
+
+    attribute subject {
+      type String
+      cardinality 1
+    }
+  }
+
+  enum Obligation {
+    value shall
+
+    value should
+
+    value may
+  }
+
+  enum VerdictResult {
+    value pass
+
+    value fail
+
+    value inconclusive
+  }
+
+  enum ConstructKind {
+    value subject
+
+    value requirement
+
+    value limit
+
+    value "conformance-test"
+
+    value verdict
+
+    value evidence
+
+    value process
+
+    value "state-machine"
+
+    value form
+
+    value passport
+  }
+}

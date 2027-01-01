@@ -12,7 +12,9 @@ import {
   isCanonicalLmlSource,
   lmlProfileStorage,
   preprocessCanonicalRequires,
+  legacyExportGaps,
   legacySourceToLml,
+  type LegacyExportGap,
   type LmlDocument,
 } from '../lml/index';
 import { canonicalDocuments } from '../lml/state';
@@ -33,6 +35,49 @@ export interface LoadOptions extends ParseOptions {
 export interface DumpOptions {
   /** Emit canonical LML (`lml`) or the legacy .prl surface (`legacy`). */
   format?: 'lml' | 'legacy';
+  /**
+   * Allow a legacy `.prl` export to drop profile-storage entries that
+   * have no legacy syntax (foreign-profile instances, profile manifests,
+   * profile-only classes, foreign top-level declarations). When false
+   * (the default) `dump()` throws `LegacyExportError` instead of
+   * silently losing them; canonical LML export (`format: 'lml'` or the
+   * default for a canonical-loaded Standard) is always lossless.
+   */
+  lossy?: boolean;
+}
+
+/** Thrown when a legacy `.prl` export would silently lose profile
+ *  storage — foreign-profile instances, profile manifests, profile-only
+ *  classes, or preserved foreign top-level declarations — that the
+ *  legacy surface has no syntax for. Pass `{ format: 'legacy', lossy:
+ *  true }` to emit the legacy surface anyway, or keep the canonical LML
+ *  document (`dump(standard)` / `canonicalDocumentFor(standard)`). */
+export class LegacyExportError extends Error {
+  constructor(
+    public readonly gaps: LegacyExportGap[],
+    message?: string,
+  ) {
+    super(
+      message ??
+        `legacy .prl export would drop ${gaps.length} profile-storage entr${
+          gaps.length === 1 ? 'y' : 'ies'
+        } with no legacy syntax: ${gaps
+          .map(g => g.reason)
+          .join(
+            '; ',
+          )}. Use canonical LML (dump(standard) or dump(standard, { format: 'lml' })) for a lossless export, or pass { format: 'legacy', lossy: true } to drop them explicitly.`,
+    );
+    this.name = 'LegacyExportError';
+  }
+}
+
+/** The profile-storage entries of a Standard that a legacy `.prl` dump
+ *  cannot re-emit losslessly. */
+export function legacyExportGapsFor(standard: Standard): LegacyExportGap[] {
+  return legacyExportGaps({
+    instances: standard.profileInstances,
+    declarations: standard.profileDeclarations,
+  });
 }
 
 function canonicalIssues(
@@ -181,6 +226,12 @@ export function dump(standard: Standard, options: DumpOptions = {}): string {
       return formatLmlDocument(doc);
     }
   }
+  if (!options.lossy) {
+    const gaps = legacyExportGapsFor(standard);
+    if (gaps.length > 0) {
+      throw new LegacyExportError(gaps);
+    }
+  }
   return _dump(standard, DUMPER_CONFIG);
 }
 
@@ -191,6 +242,13 @@ export function dumpCanonical(standard: Standard): string {
   const doc = canonicalDocuments.get(standard);
   if (doc) {
     return formatLmlDocument(doc);
+  }
+  const gaps = legacyExportGapsFor(standard);
+  if (gaps.length > 0) {
+    throw new LegacyExportError(
+      gaps,
+      `canonical LML export cannot rebuild one document from a package/origin Standard carrying ${gaps.length} profile-storage entr${gaps.length === 1 ? 'y' : 'ies'} the legacy lens cannot carry: ${gaps.map(g => g.reason).join('; ')}. Keep the source canonical LML documents (canonicalDocumentFor is set for single-document loads) or load without composing.`,
+    );
   }
   return legacySourceToLml(_dump(standard, DUMPER_CONFIG));
 }
